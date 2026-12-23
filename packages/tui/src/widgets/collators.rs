@@ -16,6 +16,7 @@ use suno_primitives::{
     identity::Identity,
     origin::Origin,
     proxy::ProxyKey,
+    session::CollatorSessionKeys,
     AccountDisplay, AccountKey,
 };
 
@@ -914,13 +915,21 @@ impl CollatorsList {
         }
     }
 
-    pub fn update_next_keys(&mut self, collator_key: &CollatorKey, keys: Option<[u8; 32]>) {
+    pub fn update_next_keys(
+        &mut self,
+        collator_key: &CollatorKey,
+        keys: Option<CollatorSessionKeys>,
+    ) {
         if let Some(collator) = self.collators.get_mut(collator_key) {
             collator.set_next_keys(keys);
         }
     }
 
-    pub fn update_queued_keys(&mut self, collator_key: &CollatorKey, keys: Option<[u8; 32]>) {
+    pub fn update_queued_keys(
+        &mut self,
+        collator_key: &CollatorKey,
+        keys: Option<CollatorSessionKeys>,
+    ) {
         if let Some(collator) = self.collators.get_mut(collator_key) {
             collator.set_queued_keys(keys);
         }

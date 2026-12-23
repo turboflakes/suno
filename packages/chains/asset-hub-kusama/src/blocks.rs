@@ -29,7 +29,7 @@ use suno_config::CustomConfig;
 use suno_error::{Error, ResultExt};
 use suno_primitives::{
     collator::CollatorStatus,
-    session::Keys,
+    session::{CollatorSessionKeys, Keys},
     staking::{Chunk, ValidatorPrefs},
     Response,
 };
@@ -118,7 +118,13 @@ pub async fn process_block_extrinsics(
                 processed_extrinsics.push(res);
             } else if let RuntimeCall::Session(SessionCall::set_keys { keys, .. }) = call.as_ref() {
                 let account_bytes = *stash.as_ref();
-                let res = Response::collator_next_keys(account_bytes, Some(keys.aura.0));
+                let res = Response::collator_next_keys(
+                    account_bytes,
+                    Some(CollatorSessionKeys::new(
+                        keys.aura.0,
+                        Some(keys.authority_discovery.0),
+                    )),
+                );
                 processed_extrinsics.push(res);
             } else if let RuntimeCall::Session(SessionCall::purge_keys) = call.as_ref() {
                 let account_bytes = *stash.as_ref();

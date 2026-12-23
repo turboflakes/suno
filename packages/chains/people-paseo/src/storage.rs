@@ -13,7 +13,8 @@ use subxt::{utils::AccountId32, OnlineClientAtBlock};
 use suno_config::CustomConfig;
 use suno_error::{Error, ResultExt};
 use suno_primitives::{
-    balance::Balance, identity::Identity, proxy::SupportedProxy, AccountKey, Response,
+    balance::Balance, identity::Identity, proxy::SupportedProxy, session::CollatorSessionKeys,
+    AccountKey, Response,
 };
 
 /// Fetch balance for a given stash at the specified block hash
@@ -295,7 +296,7 @@ pub async fn fetch_collators_queued_keys(
             *found = true;
             responses.push(Response::collator_queued_keys(
                 bytes,
-                Some(session_keys.aura.0),
+                Some(CollatorSessionKeys::new(session_keys.aura.0, None)),
             ));
         }
     }
@@ -319,7 +320,7 @@ pub async fn fetch_collator_next_keys(
     if let Some(session_keys) = fetch_session_next_keys(api, stash).await? {
         return Ok(Response::collator_next_keys(
             account_bytes,
-            Some(session_keys.aura.0),
+            Some(CollatorSessionKeys::new(session_keys.aura.0, None)),
         ));
     }
 

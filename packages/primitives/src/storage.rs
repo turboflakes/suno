@@ -6,7 +6,7 @@ use crate::{
     identity::Identity,
     key::AccountBytes,
     proxy::SupportedProxy,
-    session::Keys,
+    session::{CollatorSessionKeys, Keys},
     staking::{Chunk, Era, Payee, StakeLedger, StakeOverview, ValidatorPrefs},
     validator::ValidatorStatus,
 };
@@ -128,11 +128,11 @@ pub struct LastAuthoredBlockData {
     pub block: u64,
 }
 
-/// Collator keys data combining account and Aura session public key
+/// Collator keys data combining account and session public keys
 #[derive(Debug)]
 pub struct CollatorKeysData {
     pub account: AccountBytes,
-    pub keys: Option<[u8; 32]>,
+    pub keys: Option<CollatorSessionKeys>,
 }
 
 /// Collator status data combining account and its collator status
@@ -361,11 +361,11 @@ impl Response {
         Response::CollatorIdentity(Data::new(IdentityData { account, identity }))
     }
 
-    pub fn collator_next_keys(account: AccountBytes, keys: Option<[u8; 32]>) -> Self {
+    pub fn collator_next_keys(account: AccountBytes, keys: Option<CollatorSessionKeys>) -> Self {
         Response::CollatorNextKeys(Data::new(CollatorKeysData { account, keys }))
     }
 
-    pub fn collator_queued_keys(account: AccountBytes, keys: Option<[u8; 32]>) -> Self {
+    pub fn collator_queued_keys(account: AccountBytes, keys: Option<CollatorSessionKeys>) -> Self {
         Response::CollatorQueuedKeys(Data::new(CollatorKeysData { account, keys }))
     }
 

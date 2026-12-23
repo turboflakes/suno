@@ -6,7 +6,7 @@ use crate::{
     node_account::{AccountDisplay, NodeAccount, NodeHost},
     origin::Origin,
     proxy::{select_proxy, ProxyKey, SupportedProxy},
-    session::AuraKey,
+    session::CollatorSessionKeys,
 };
 use std::collections::HashSet;
 use subxt::utils::AccountId32;
@@ -55,10 +55,10 @@ pub struct Collator {
     // consecutive blocks have been observed authored under that same slot.
     pub last_slot: Option<u64>,
     pub blocks_in_slot: u32,
-    // Aura session public key currently active, from `Session::NextKeys`
-    pub next_keys: Option<[u8; 32]>,
-    // Aura session public key queued for the next session, from `Session::QueuedKeys`
-    pub queued_keys: Option<[u8; 32]>,
+    // Session public keys currently active, from `Session::NextKeys`
+    pub next_keys: Option<CollatorSessionKeys>,
+    // Session public keys queued for the next session, from `Session::QueuedKeys`
+    pub queued_keys: Option<CollatorSessionKeys>,
     // Proxy accounts linked to the collator
     pub proxies: HashSet<ProxyKey>,
     pub host_rpc: Host,
@@ -258,19 +258,19 @@ impl Collator {
         }
     }
 
-    pub fn queued_keys(&self) -> Option<[u8; 32]> {
+    pub fn queued_keys(&self) -> Option<CollatorSessionKeys> {
         self.queued_keys
     }
 
-    pub fn set_queued_keys(&mut self, keys: Option<[u8; 32]>) {
+    pub fn set_queued_keys(&mut self, keys: Option<CollatorSessionKeys>) {
         self.queued_keys = keys;
     }
 
-    pub fn next_keys(&self) -> Option<[u8; 32]> {
+    pub fn next_keys(&self) -> Option<CollatorSessionKeys> {
         self.next_keys
     }
 
-    pub fn set_next_keys(&mut self, keys: Option<[u8; 32]>) {
+    pub fn set_next_keys(&mut self, keys: Option<CollatorSessionKeys>) {
         self.next_keys = keys;
     }
 
@@ -282,14 +282,14 @@ impl Collator {
 
     pub fn display_queued_keys(&self, size: usize) -> String {
         match self.queued_keys {
-            Some(keys) => format!("[{}..]", &hex::encode(keys)[..size]),
+            Some(keys) => format!("[{}..]", &hex::encode(keys.aura)[..size]),
             None => "".to_string(),
         }
     }
 
     pub fn display_next_keys(&self, size: usize) -> String {
         match self.next_keys {
-            Some(keys) => format!("[{}..]", &hex::encode(keys)[..size]),
+            Some(keys) => format!("[{}..]", &hex::encode(keys.aura)[..size]),
             None => "".to_string(),
         }
     }
@@ -403,7 +403,7 @@ impl AccountDisplay for Collator {
 }
 
 impl NodeHost for Collator {
-    type SessionKeys = AuraKey;
+    type SessionKeys = CollatorSessionKeys;
 
     fn node_account(&self) -> &NodeAccount {
         &self.account
@@ -417,11 +417,11 @@ impl NodeHost for Collator {
         &self.host_rpc
     }
 
-    fn next_session_keys(&self) -> Option<AuraKey> {
-        self.next_keys.map(AuraKey)
+    fn next_session_keys(&self) -> Option<CollatorSessionKeys> {
+        self.next_keys
     }
 
-    fn queued_session_keys(&self) -> Option<AuraKey> {
-        self.queued_keys.map(AuraKey)
+    fn queued_session_keys(&self) -> Option<CollatorSessionKeys> {
+        self.queued_keys
     }
 }

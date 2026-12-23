@@ -125,8 +125,8 @@ impl RuntimeCaller for Runtime {
                     suno_asset_hub_polkadot::wrap_call_into_proxy(api, rc, stash, supported_proxy)
                 }
                 // Collator session keys
-                Call::SetSessionKeys { aura_key, proof } => {
-                    let rc = suno_asset_hub_polkadot::extrinsics::session_set_keys(aura_key, proof);
+                Call::SetSessionKeys { keys, proof } => {
+                    let rc = suno_asset_hub_polkadot::extrinsics::session_set_keys(keys, proof)?;
                     suno_asset_hub_polkadot::wrap_call_into_proxy(api, rc, stash, supported_proxy)
                 }
                 Call::PurgeSessionKeys => {
@@ -209,8 +209,8 @@ impl RuntimeCaller for Runtime {
                     suno_asset_hub_kusama::wrap_call_into_proxy(api, rc, stash, supported_proxy)
                 }
                 // Collator session keys
-                Call::SetSessionKeys { aura_key, proof } => {
-                    let rc = suno_asset_hub_kusama::extrinsics::session_set_keys(aura_key, proof);
+                Call::SetSessionKeys { keys, proof } => {
+                    let rc = suno_asset_hub_kusama::extrinsics::session_set_keys(keys, proof)?;
                     suno_asset_hub_kusama::wrap_call_into_proxy(api, rc, stash, supported_proxy)
                 }
                 Call::PurgeSessionKeys => {
@@ -292,8 +292,8 @@ impl RuntimeCaller for Runtime {
                     suno_asset_hub_paseo::wrap_call_into_proxy(api, rc, stash, supported_proxy)
                 }
                 // Collator session keys
-                Call::SetSessionKeys { aura_key, proof } => {
-                    let rc = suno_asset_hub_paseo::extrinsics::session_set_keys(aura_key, proof);
+                Call::SetSessionKeys { keys, proof } => {
+                    let rc = suno_asset_hub_paseo::extrinsics::session_set_keys(keys, proof)?;
                     suno_asset_hub_paseo::wrap_call_into_proxy(api, rc, stash, supported_proxy)
                 }
                 Call::PurgeSessionKeys => {
@@ -353,35 +353,35 @@ impl RuntimeCaller for Runtime {
                 // Collator selection
                 Call::RegisterAsCandidate => {
                     let rc =
-                        suno_asset_hub_polkadot::extrinsics::collator_selection_register_as_candidate(
+                        suno_asset_hub_westend::extrinsics::collator_selection_register_as_candidate(
                         );
-                    suno_asset_hub_polkadot::wrap_call_into_proxy(api, rc, stash, supported_proxy)
+                    suno_asset_hub_westend::wrap_call_into_proxy(api, rc, stash, supported_proxy)
                 }
                 Call::UpdateBond { new_deposit, .. } => {
-                    let rc = suno_asset_hub_polkadot::extrinsics::collator_selection_update_bond(
+                    let rc = suno_asset_hub_westend::extrinsics::collator_selection_update_bond(
                         new_deposit,
                     );
-                    suno_asset_hub_polkadot::wrap_call_into_proxy(api, rc, stash, supported_proxy)
+                    suno_asset_hub_westend::wrap_call_into_proxy(api, rc, stash, supported_proxy)
                 }
                 Call::LeaveIntent => {
-                    let rc = suno_asset_hub_polkadot::extrinsics::collator_selection_leave_intent();
-                    suno_asset_hub_polkadot::wrap_call_into_proxy(api, rc, stash, supported_proxy)
+                    let rc = suno_asset_hub_westend::extrinsics::collator_selection_leave_intent();
+                    suno_asset_hub_westend::wrap_call_into_proxy(api, rc, stash, supported_proxy)
                 }
                 Call::TakeCandidateSlot { deposit, target } => {
                     let rc =
-                        suno_asset_hub_polkadot::extrinsics::collator_selection_take_candidate_slot(
+                        suno_asset_hub_westend::extrinsics::collator_selection_take_candidate_slot(
                             deposit, target,
                         );
-                    suno_asset_hub_polkadot::wrap_call_into_proxy(api, rc, stash, supported_proxy)
+                    suno_asset_hub_westend::wrap_call_into_proxy(api, rc, stash, supported_proxy)
                 }
                 // Collator session keys
-                Call::SetSessionKeys { aura_key, proof } => {
-                    let rc = suno_asset_hub_polkadot::extrinsics::session_set_keys(aura_key, proof);
-                    suno_asset_hub_polkadot::wrap_call_into_proxy(api, rc, stash, supported_proxy)
+                Call::SetSessionKeys { keys, proof } => {
+                    let rc = suno_asset_hub_westend::extrinsics::session_set_keys(keys, proof)?;
+                    suno_asset_hub_westend::wrap_call_into_proxy(api, rc, stash, supported_proxy)
                 }
                 Call::PurgeSessionKeys => {
-                    let rc = suno_asset_hub_polkadot::extrinsics::session_purge_keys();
-                    suno_asset_hub_polkadot::wrap_call_into_proxy(api, rc, stash, supported_proxy)
+                    let rc = suno_asset_hub_westend::extrinsics::session_purge_keys();
+                    suno_asset_hub_westend::wrap_call_into_proxy(api, rc, stash, supported_proxy)
                 }
                 _ => Err(Error::UnsupportedCall(call.to_string())),
             },
@@ -409,8 +409,8 @@ impl RuntimeCaller for Runtime {
                         );
                     suno_coretime_kusama::wrap_call_into_proxy(api, rc, stash, supported_proxy)
                 }
-                Call::SetSessionKeys { aura_key, proof } => {
-                    let rc = suno_coretime_kusama::extrinsics::session_set_keys(aura_key, proof);
+                Call::SetSessionKeys { keys, proof } => {
+                    let rc = suno_coretime_kusama::extrinsics::session_set_keys(keys, proof)?;
                     suno_coretime_kusama::wrap_call_into_proxy(api, rc, stash, supported_proxy)
                 }
                 Call::PurgeSessionKeys => {
@@ -443,8 +443,8 @@ impl RuntimeCaller for Runtime {
                         );
                     suno_coretime_westend::wrap_call_into_proxy(api, rc, stash, supported_proxy)
                 }
-                Call::SetSessionKeys { aura_key, proof } => {
-                    let rc = suno_coretime_westend::extrinsics::session_set_keys(aura_key, proof);
+                Call::SetSessionKeys { keys, proof } => {
+                    let rc = suno_coretime_westend::extrinsics::session_set_keys(keys, proof)?;
                     suno_coretime_westend::wrap_call_into_proxy(api, rc, stash, supported_proxy)
                 }
                 Call::PurgeSessionKeys => {
@@ -475,8 +475,8 @@ impl RuntimeCaller for Runtime {
                         );
                     suno_coretime_polkadot::wrap_call_into_proxy(api, rc, stash, supported_proxy)
                 }
-                Call::SetSessionKeys { aura_key, proof } => {
-                    let rc = suno_coretime_polkadot::extrinsics::session_set_keys(aura_key, proof);
+                Call::SetSessionKeys { keys, proof } => {
+                    let rc = suno_coretime_polkadot::extrinsics::session_set_keys(keys, proof)?;
                     suno_coretime_polkadot::wrap_call_into_proxy(api, rc, stash, supported_proxy)
                 }
                 Call::PurgeSessionKeys => {
@@ -507,8 +507,8 @@ impl RuntimeCaller for Runtime {
                         );
                     suno_bridge_hub_kusama::wrap_call_into_proxy(api, rc, stash, supported_proxy)
                 }
-                Call::SetSessionKeys { aura_key, proof } => {
-                    let rc = suno_bridge_hub_kusama::extrinsics::session_set_keys(aura_key, proof);
+                Call::SetSessionKeys { keys, proof } => {
+                    let rc = suno_bridge_hub_kusama::extrinsics::session_set_keys(keys, proof)?;
                     suno_bridge_hub_kusama::wrap_call_into_proxy(api, rc, stash, supported_proxy)
                 }
                 Call::PurgeSessionKeys => {
@@ -539,9 +539,8 @@ impl RuntimeCaller for Runtime {
                     );
                     suno_bridge_hub_polkadot::wrap_call_into_proxy(api, rc, stash, supported_proxy)
                 }
-                Call::SetSessionKeys { aura_key, proof } => {
-                    let rc =
-                        suno_bridge_hub_polkadot::extrinsics::session_set_keys(aura_key, proof);
+                Call::SetSessionKeys { keys, proof } => {
+                    let rc = suno_bridge_hub_polkadot::extrinsics::session_set_keys(keys, proof)?;
                     suno_bridge_hub_polkadot::wrap_call_into_proxy(api, rc, stash, supported_proxy)
                 }
                 Call::PurgeSessionKeys => {
@@ -572,9 +571,8 @@ impl RuntimeCaller for Runtime {
                     );
                     suno_collectives_polkadot::wrap_call_into_proxy(api, rc, stash, supported_proxy)
                 }
-                Call::SetSessionKeys { aura_key, proof } => {
-                    let rc =
-                        suno_collectives_polkadot::extrinsics::session_set_keys(aura_key, proof);
+                Call::SetSessionKeys { keys, proof } => {
+                    let rc = suno_collectives_polkadot::extrinsics::session_set_keys(keys, proof)?;
                     suno_collectives_polkadot::wrap_call_into_proxy(api, rc, stash, supported_proxy)
                 }
                 Call::PurgeSessionKeys => {
@@ -605,9 +603,8 @@ impl RuntimeCaller for Runtime {
                     );
                     suno_collectives_westend::wrap_call_into_proxy(api, rc, stash, supported_proxy)
                 }
-                Call::SetSessionKeys { aura_key, proof } => {
-                    let rc =
-                        suno_collectives_westend::extrinsics::session_set_keys(aura_key, proof);
+                Call::SetSessionKeys { keys, proof } => {
+                    let rc = suno_collectives_westend::extrinsics::session_set_keys(keys, proof)?;
                     suno_collectives_westend::wrap_call_into_proxy(api, rc, stash, supported_proxy)
                 }
                 Call::PurgeSessionKeys => {
@@ -637,8 +634,8 @@ impl RuntimeCaller for Runtime {
                     );
                     suno_people_kusama::wrap_call_into_proxy(api, rc, stash, supported_proxy)
                 }
-                Call::SetSessionKeys { aura_key, proof } => {
-                    let rc = suno_people_kusama::extrinsics::session_set_keys(aura_key, proof);
+                Call::SetSessionKeys { keys, proof } => {
+                    let rc = suno_people_kusama::extrinsics::session_set_keys(keys, proof)?;
                     suno_people_kusama::wrap_call_into_proxy(api, rc, stash, supported_proxy)
                 }
                 Call::PurgeSessionKeys => {
@@ -671,8 +668,8 @@ impl RuntimeCaller for Runtime {
                         );
                     suno_people_polkadot::wrap_call_into_proxy(api, rc, stash, supported_proxy)
                 }
-                Call::SetSessionKeys { aura_key, proof } => {
-                    let rc = suno_people_polkadot::extrinsics::session_set_keys(aura_key, proof);
+                Call::SetSessionKeys { keys, proof } => {
+                    let rc = suno_people_polkadot::extrinsics::session_set_keys(keys, proof)?;
                     suno_people_polkadot::wrap_call_into_proxy(api, rc, stash, supported_proxy)
                 }
                 Call::PurgeSessionKeys => {
@@ -702,8 +699,8 @@ impl RuntimeCaller for Runtime {
                     );
                     suno_people_paseo::wrap_call_into_proxy(api, rc, stash, supported_proxy)
                 }
-                Call::SetSessionKeys { aura_key, proof } => {
-                    let rc = suno_people_paseo::extrinsics::session_set_keys(aura_key, proof);
+                Call::SetSessionKeys { keys, proof } => {
+                    let rc = suno_people_paseo::extrinsics::session_set_keys(keys, proof)?;
                     suno_people_paseo::wrap_call_into_proxy(api, rc, stash, supported_proxy)
                 }
                 Call::PurgeSessionKeys => {
@@ -735,8 +732,8 @@ impl RuntimeCaller for Runtime {
                         );
                     suno_people_westend::wrap_call_into_proxy(api, rc, stash, supported_proxy)
                 }
-                Call::SetSessionKeys { aura_key, proof } => {
-                    let rc = suno_people_westend::extrinsics::session_set_keys(aura_key, proof);
+                Call::SetSessionKeys { keys, proof } => {
+                    let rc = suno_people_westend::extrinsics::session_set_keys(keys, proof)?;
                     suno_people_westend::wrap_call_into_proxy(api, rc, stash, supported_proxy)
                 }
                 Call::PurgeSessionKeys => {

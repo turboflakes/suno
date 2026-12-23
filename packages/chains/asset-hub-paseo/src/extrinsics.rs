@@ -19,7 +19,7 @@ use suno_config::CustomConfig;
 use suno_error::{Error, ResultExt};
 use suno_primitives::{
     proxy::SupportedProxy,
-    session::{AuraKey, Keys, Proof},
+    session::{CollatorSessionKeys, Keys, Proof},
     staking::Payee,
     tx::Bytes,
 };
@@ -104,13 +104,15 @@ pub fn staking_rc_client_purge_keys() -> RuntimeCall {
     })
 }
 
-pub fn session_set_keys(aura_key: AuraKey, proof: Proof) -> RuntimeCall {
-    RuntimeCall::Session(SessionCall::set_keys {
+pub fn session_set_keys(keys: CollatorSessionKeys, proof: Proof) -> Result<RuntimeCall, Error> {
+    let aura = keys.aura_only().boxed()?;
+
+    Ok(RuntimeCall::Session(SessionCall::set_keys {
         keys: SessionKeys {
-            aura: AuraPublic(aura_key.into_bytes()),
+            aura: AuraPublic(aura),
         },
         proof: proof.into_bytes(),
-    })
+    }))
 }
 
 pub fn session_purge_keys() -> RuntimeCall {

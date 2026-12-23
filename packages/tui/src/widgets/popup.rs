@@ -21,7 +21,7 @@ use suno_primitives::{
     call::{Call, CallContext},
     entry::{Command, Entry, ToDescription, ToMethod},
     proxy::ProxyState,
-    session::{AuraKey, Keys, Proof},
+    session::{CollatorSessionKeys, Keys, Proof},
     staking::Payee,
     AccountDisplay, Chain, Collator, NodeHost, Validator,
 };
@@ -438,7 +438,7 @@ impl Popup {
             }
 
             let set_session_keys = Call::SetSessionKeys {
-                aura_key: AuraKey::default(),
+                keys: CollatorSessionKeys::default(),
                 proof: Proof::default(),
             };
             if p.proxy_type().can_call(&set_session_keys) {

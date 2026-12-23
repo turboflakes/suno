@@ -71,8 +71,12 @@ pub enum KeysError {
     InvalidHex(#[from] hex::FromHexError),
     #[error("Invalid hex length: expected 193 bytes, got {0}")]
     InvalidHexLength(usize),
-    #[error("Invalid hex length: expected 32 bytes, got {0}")]
-    InvalidAuraHexLength(usize),
+    #[error("Invalid hex length: expected 32 or 64 bytes, got {0}")]
+    InvalidCollatorHexLength(usize),
+    #[error("This chain requires aura and authority discovery keys (64 bytes)")]
+    MissingAuthorityDiscovery,
+    #[error("This chain only takes the aura key (32 bytes)")]
+    UnexpectedAuthorityDiscovery,
     #[error("Other error: {0}")]
     Other(String),
 }
@@ -139,32 +143,69 @@ impl Keys {
     }
 }
 
-/// A collator's single 32-byte Aura session key, as opposed to a validator's
-/// 193-byte relay-chain bundle in [`Keys`].
+/// A collator's session keys: the Aura key and, on runtimes that require it, the
+/// authority discovery key. As opposed to a validator's 193-byte relay-chain bundle
+/// in [`Keys`].
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct AuraKey(pub [u8; 32]);
+pub struct CollatorSessionKeys {
+    pub aura: [u8; 32],
+    pub authority_discovery: Option<[u8; 32]>,
+}
 
-impl AuraKey {
-    pub fn into_bytes(self) -> [u8; 32] {
-        self.0
+impl CollatorSessionKeys {
+    pub fn new(aura: [u8; 32], authority_discovery: Option<[u8; 32]>) -> Self {
+        Self {
+            aura,
+            authority_discovery,
+        }
     }
 
+    /// The Aura key, for runtimes whose session keys are Aura only.
+    pub fn aura_only(&self) -> Result<[u8; 32], KeysError> {
+        match self.authority_discovery {
+            None => Ok(self.aura),
+            Some(_) => Err(KeysError::UnexpectedAuthorityDiscovery),
+        }
+    }
+
+    /// The Aura and authority discovery keys, for runtimes that require both.
+    pub fn aura_and_authority_discovery(&self) -> Result<([u8; 32], [u8; 32]), KeysError> {
+        let authority_discovery = self
+            .authority_discovery
+            .ok_or(KeysError::MissingAuthorityDiscovery)?;
+
+        Ok((self.aura, authority_discovery))
+    }
+
+    pub fn to_bytes(&self) -> Vec<u8> {
+        let mut bytes = self.aura.to_vec();
+        if let Some(authority_discovery) = self.authority_discovery {
+            bytes.extend_from_slice(&authority_discovery);
+        }
+        bytes
+    }
+
+    /// Parses 32 bytes (Aura) or 64 bytes (Aura followed by authority discovery).
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, KeysError> {
-        let bytes: [u8; 32] = bytes
-            .try_into()
-            .map_err(|_| KeysError::InvalidAuraHexLength(bytes.len()))?;
+        let invalid_length = || KeysError::InvalidCollatorHexLength(bytes.len());
 
-        Ok(Self(bytes))
+        let (aura, rest) = bytes.split_first_chunk::<32>().ok_or_else(invalid_length)?;
+        let authority_discovery = match rest.len() {
+            0 => None,
+            _ => Some(rest.try_into().map_err(|_| invalid_length())?),
+        };
+
+        Ok(Self::new(*aura, authority_discovery))
     }
 }
 
-impl std::fmt::Display for AuraKey {
+impl std::fmt::Display for CollatorSessionKeys {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "0x{}", hex::encode(self.0))
+        write!(f, "0x{}", hex::encode(self.to_bytes()))
     }
 }
 
-impl FromStr for AuraKey {
+impl FromStr for CollatorSessionKeys {
     type Err = KeysError;
     fn from_str(input: &str) -> Result<Self, Self::Err> {
         if input.is_empty() {
@@ -512,5 +553,50 @@ mod tests {
         // Roundtrip: hex-encode the raw bytes and parse back
         let recovered = Keys::from_str(&format!("0x{}", hex::encode(&bytes))).unwrap();
         assert_eq!(recovered, keys);
+    }
+}
+
+#[cfg(test)]
+mod collator_session_keys_tests {
+    use super::*;
+
+    #[test]
+    fn parses_aura_only() {
+        let keys = CollatorSessionKeys::from_bytes(&[1; 32]).unwrap();
+
+        assert_eq!(keys.aura_only().unwrap(), [1; 32]);
+        assert!(matches!(
+            keys.aura_and_authority_discovery(),
+            Err(KeysError::MissingAuthorityDiscovery)
+        ));
+    }
+
+    #[test]
+    fn parses_aura_followed_by_authority_discovery() {
+        let bytes = [[1; 32], [2; 32]].concat();
+        let keys = CollatorSessionKeys::from_bytes(&bytes).unwrap();
+
+        assert_eq!(
+            keys.aura_and_authority_discovery().unwrap(),
+            ([1; 32], [2; 32])
+        );
+        assert!(matches!(
+            keys.aura_only(),
+            Err(KeysError::UnexpectedAuthorityDiscovery)
+        ));
+        assert_eq!(
+            keys.to_string().parse::<CollatorSessionKeys>().unwrap(),
+            keys
+        );
+    }
+
+    #[test]
+    fn rejects_other_lengths() {
+        for len in [31, 33, 63, 65] {
+            assert!(matches!(
+                CollatorSessionKeys::from_bytes(&vec![0; len]),
+                Err(KeysError::InvalidCollatorHexLength(l)) if l == len
+            ));
+        }
     }
 }

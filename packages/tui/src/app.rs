@@ -2676,7 +2676,7 @@ impl App {
                     let stash_identity = collator.display_name(3);
 
                     tokio::spawn(async move {
-                        let (aura_key, proof) = match custom::rotate_keys(&collator).await {
+                        let (keys, proof) = match custom::rotate_keys(&collator).await {
                             Ok(result) => result,
                             Err(e) => {
                                 let _ = tx.send(Action::Input(InputAction::Error(e.to_string())));
@@ -2687,7 +2687,7 @@ impl App {
                                 return;
                             }
                         };
-                        let call = Call::SetSessionKeys { aura_key, proof };
+                        let call = Call::SetSessionKeys { keys, proof };
                         let Some((proxy_account_id, supported_proxy)) =
                             collator.get_proxy_for(runtime, &call)
                         else {
