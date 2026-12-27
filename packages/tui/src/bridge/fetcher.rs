@@ -48,6 +48,11 @@ pub trait RuntimeFetcher {
         api: &OnlineClientAtBlock<CustomConfig>,
     ) -> Result<Response, Error>;
 
+    async fn fetch_nominations_quota(
+        &self,
+        api: &OnlineClientAtBlock<CustomConfig>,
+    ) -> Result<Response, Error>;
+
     async fn fetch_validators_era_points(
         &self,
         api: &OnlineClientAtBlock<CustomConfig>,
@@ -367,6 +372,21 @@ impl RuntimeFetcher for Runtime {
             Runtime::AssetHubWestend => {
                 suno_asset_hub_westend::fetch_total_validators_count(api).await
             }
+            _ => Err(Error::UnsupportedRuntime(*self)),
+        }
+    }
+
+    async fn fetch_nominations_quota(
+        &self,
+        api: &OnlineClientAtBlock<CustomConfig>,
+    ) -> Result<Response, Error> {
+        match self {
+            Runtime::AssetHubPolkadot => {
+                suno_asset_hub_polkadot::fetch_nominations_quota(api).await
+            }
+            Runtime::AssetHubKusama => suno_asset_hub_kusama::fetch_nominations_quota(api).await,
+            Runtime::AssetHubPaseo => suno_asset_hub_paseo::fetch_nominations_quota(api).await,
+            Runtime::AssetHubWestend => suno_asset_hub_westend::fetch_nominations_quota(api).await,
             _ => Err(Error::UnsupportedRuntime(*self)),
         }
     }

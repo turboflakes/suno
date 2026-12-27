@@ -56,6 +56,17 @@ const PROJECT_DETAILS: &[HelpEntry] = &[
     ("repo ", "https://github.com/turboflakes/suno"),
 ];
 
+const ORIGINS: &[HelpEntry] = &[
+    ("▲ ", "Added from the config file."),
+    ("⚑ ", "Fetched from the remote URL set in the config."),
+    ("● ", "Pinned, and saved in the preferences."),
+    ("◆ ", "Nominated by a listed nominator."),
+    (
+        "○ ",
+        "Only found on-chain. Not shown on the nominators candidates.",
+    ),
+];
+
 const VALIDATOR_STATUS: &[HelpEntry] = &[
     ("[A] ", "Authority"),
     ("[P] ", "Para-Authority"),
@@ -98,6 +109,15 @@ const NOMINATOR_PROXIES: &[HelpEntry] = &[
     (
         "[NT] ",
         "NonTransfer. Must be configured on Asset Hub Chain.",
+    ),
+];
+
+const NOMINATOR_TARGETS: &[HelpEntry] = &[
+    ("+ ", "Added, not submitted yet."),
+    ("- ", "Removed, not submitted yet."),
+    (
+        "⊘ ",
+        "Blocked, not accepting new nominations. Also on candidates.",
     ),
 ];
 
@@ -204,14 +224,17 @@ const KEYBINDINGS: &[HelpEntry] = &[
     ),
     (
         "tab ",
-        "Input focus, Autocomplete or Navigate between pane sections and the main window.",
+        "Input focus, Autocomplete or Navigate between pane sections and the main window. On the nominators window, move between its sections, and from the targets back to the nominators.",
     ),
     ("esc ", "Close popup or Go back."),
     (
         "space ",
-        "Pin the selected validator or collator, or unpin it. Not for the ones listed in the config.",
+        "Pin the selected validator or collator, or unpin it. Not for the ones listed in the config. On the nominators window, add a candidate to the targets or remove a validator from them.",
     ),
-    ("ctrl+w or left/right", "Navigate to the previous or next window."),
+    (
+        "ctrl+w or left/right ",
+        "Navigate to the previous or next window. On the nominators candidates and targets, left/right switch between the two lists.",
+    ),
     ("ctrl+t ", "Display list of available themes."),
     (
         "ctrl+o ",
@@ -219,7 +242,7 @@ const KEYBINDINGS: &[HelpEntry] = &[
     ),
     (
         "ctrl+f or start typing",
-        "Filter the validators or the collators by identity or address.",
+        "Filter the validators, the collators or the nominators candidates by identity or address.",
     ),
     ("ctrl+v ", "Toggle between grouped and listed view."),
     (
@@ -238,12 +261,14 @@ const KEYBINDINGS: &[HelpEntry] = &[
 /// The sections of the help, in the order displayed: a title and its entries.
 const HELP_SECTIONS: &[(&str, &[HelpEntry])] = &[
     ("PROJECT DETAILS", PROJECT_DETAILS),
+    ("STASH ORIGINS", ORIGINS),
     ("VALIDATOR STATUS (◈)", VALIDATOR_STATUS),
     ("VALIDATOR SUPPORTED PROXIES", VALIDATOR_PROXIES),
     ("COLLATOR STATUS (◈)", COLLATOR_STATUS),
     ("COLLATOR SUPPORTED PROXIES", COLLATOR_PROXIES),
     ("NOMINATOR STATUS (◈)", NOMINATOR_STATUS),
     ("NOMINATOR SUPPORTED PROXIES", NOMINATOR_PROXIES),
+    ("NOMINATOR TARGETS", NOMINATOR_TARGETS),
     ("STAKING SUPPORTED EXTRINSICS", STAKING_EXTRINSICS),
     ("COLLATOR SUPPORTED EXTRINSICS", COLLATOR_EXTRINSICS),
     ("KEYS SUPPORTED EXTRINSICS", KEYS_EXTRINSICS),

@@ -1,3 +1,4 @@
+use crate::key::AccountBytes;
 use crate::{
     account::{Account, AccountDisplay},
     call::Call,
@@ -123,6 +124,13 @@ impl Nominator {
 
     pub fn is_tracked(&self) -> bool {
         self.origins.is_tracked()
+    }
+
+    /// The validators nominated on-chain.
+    pub fn targets(&self) -> &[AccountBytes] {
+        self.nominations
+            .as_ref()
+            .map_or(&[], |nominations| nominations.targets.as_slice())
     }
 
     pub fn is_nominating(&self) -> bool {

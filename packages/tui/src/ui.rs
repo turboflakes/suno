@@ -6,11 +6,14 @@ use crate::widgets::collators_compact::{
 };
 use crate::widgets::collators_detailed_group::CollatorsDetailedGroupWidget;
 use crate::widgets::collators_detailed_list::CollatorsDetailedListWidget;
+use crate::widgets::input_field::InputFieldWidget;
 use crate::widgets::logs::LogsWidget;
+use crate::widgets::nominators_candidates::NominatorsCandidatesWidget;
 use crate::widgets::nominators_compact::{
     compact_height as nominators_compact_height, NominatorsCompactWidget,
 };
 use crate::widgets::nominators_detailed_group::NominatorsDetailedGroupWidget;
+use crate::widgets::nominators_targets::NominatorsTargetsWidget;
 use crate::widgets::proxies_compact::{
     compact_height as proxies_compact_height, ProxiesCompactWidget,
 };
@@ -150,7 +153,9 @@ fn left_menu_constraints(app: &App) -> Vec<Constraint> {
 }
 
 fn render_window(app: &mut App, frame: &mut Frame, area: Rect) {
-    let is_filter_visible = app.focus == Focus::Filter || app.is_filtered();
+    // On the nominators window the filter is shown on the candidates, the list it applies to
+    let is_filter_visible =
+        app.window != Window::Nominators && (app.focus == Focus::Filter || app.is_filtered());
     let (tabs_area, filter_area, body_area) = if is_filter_visible {
         let [tabs_area, filter_area, body_area] = Layout::vertical([
             Constraint::Length(2),
@@ -188,9 +193,13 @@ fn render_filter_widget(app: &App, frame: &mut Frame, area: Rect) {
 
     frame.render_widget(&input.as_inline_filter(app.theme, matches), area);
     if app.focus == Focus::Filter {
-        if let Some(position) = input.get_cursor_position() {
-            frame.set_cursor_position(position);
-        }
+        set_filter_cursor(input, frame);
+    }
+}
+
+fn set_filter_cursor(input: &InputFieldWidget, frame: &mut Frame) {
+    if let Some(position) = input.get_cursor_position() {
+        frame.set_cursor_position(position);
     }
 }
 
@@ -302,8 +311,27 @@ fn render_body_widget(app: &mut App, frame: &mut Frame, area: Rect) {
             }
         },
         Window::Nominators => {
+            let [nominators_area, validators_area] =
+                Layout::vertical([Constraint::Fill(1), Constraint::Fill(1)]).areas(block_area);
+
             let widget = NominatorsDetailedGroupWidget::new(&app.chains, theme);
-            frame.render_stateful_widget(widget, block_area, &mut app.nominators);
+            frame.render_stateful_widget(widget, nominators_area, &mut app.nominators);
+
+            let is_filtering = app.focus == Focus::Filter;
+            let [candidates_area, targets_area] =
+                Layout::horizontal([Constraint::Fill(1), Constraint::Fill(1)])
+                    .areas(validators_area);
+
+            let widget = NominatorsCandidatesWidget::new(&app.validators, theme)
+                .with_filter(is_filtering || app.is_filtered());
+            frame.render_stateful_widget(widget, candidates_area, &mut app.nominators);
+
+            let widget = NominatorsTargetsWidget::new(&app.validators, theme)
+                .with_max_targets(app.max_nominator_targets());
+            frame.render_stateful_widget(widget, targets_area, &mut app.nominators);
+            if is_filtering {
+                set_filter_cursor(app.nominators.filter(), frame);
+            }
         }
         _ => {
             let widget = ValidatorsDetailedGroupWidget::new(&app.chains, theme);
@@ -398,10 +426,9 @@ fn render_legend_widget(app: &mut App, frame: &mut Frame, area: Rect) {
                     .get_selected_ref()
                     .is_some_and(|c| c.origin.is_pinned())))
         || (app.nominators.is_active()
-            && app
-                .nominators
-                .get_selected()
-                .is_some_and(|n| n.origins.is_pinned() || n.is_proxy_valid()))
+            && app.nominators.get_selected().is_some_and(|n| {
+                n.origins.is_pinned() || n.is_proxy_valid() || app.nominators.has_draft(n.key())
+            }))
         || app.chains.is_active()
         || (app.proxies.is_active()
             && app.proxies.get_selected().is_some_and(|p| p.is_removable())))
@@ -451,6 +478,15 @@ fn render_legend_widget(app: &mut App, frame: &mut Frame, area: Rect) {
                 "select"
             };
             legend.push(Span::styled(up_down.to_string(), theme.paragraph.label));
+            legend.push(Span::raw("   "));
+        }
+        if let Some(pane) = app.next_nominators_pane().filter(|_| has_items) {
+            legend.push(Span::styled("tab".to_string(), theme.paragraph.base));
+            legend.push(Span::raw(" "));
+            legend.push(Span::styled(
+                pane.label().to_string(),
+                theme.paragraph.label,
+            ));
             legend.push(Span::raw("   "));
         }
         if has_items && app.collators.is_active() && app.window.is_collators_selected() {
@@ -508,10 +544,13 @@ fn render_legend_widget(app: &mut App, frame: &mut Frame, area: Rect) {
     // The navigation hints go together, `tab` between the sections and `ctrl+w` between the windows
     if app.popup.is_hidden() && app.focus != Focus::Filter {
         legend.push(Span::raw("   "));
-        legend.push(Span::styled(
-            "tab or ctrl+w or ← →".to_string(),
-            theme.paragraph.base,
-        ));
+        // The nominators window has its own hint for `tab`
+        let keys = if app.window.is_nominators_selected() {
+            "ctrl+w or ← →"
+        } else {
+            "tab or ctrl+w or ← →"
+        };
+        legend.push(Span::styled(keys.to_string(), theme.paragraph.base));
         legend.push(Span::raw(" "));
         legend.push(Span::styled("navigate".to_string(), theme.paragraph.label));
     }

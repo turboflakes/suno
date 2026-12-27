@@ -8,7 +8,7 @@ pub mod utils;
 pub use blocks::{process_block_extrinsics, process_runtime_events, process_transaction_events};
 pub use constants::fetch_slot_duration;
 pub use extrinsics::wrap_call_into_proxy;
-pub use runtime_apis::fetch_metadata;
+pub use runtime_apis::{fetch_metadata, fetch_nominations_quota};
 pub use storage::{
     fetch_active_nominators_count, fetch_active_validators_count, fetch_all_validators,
     fetch_and_validate_proxy_account, fetch_aura_authorities, fetch_balance, fetch_candidate_list,

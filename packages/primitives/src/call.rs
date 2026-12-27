@@ -119,6 +119,8 @@ pub enum Call {
     RemoveProxyAccount {
         account: Option<AccountId32>,
     },
+    /// Discards the targets drafted for a nominator and not submitted
+    ResetTargets,
 }
 
 #[derive(thiserror::Error, Debug)]
@@ -182,6 +184,7 @@ impl Call {
                 "remove_collator" => Ok(Self::RemoveCollator { stash: None }),
                 "add_proxy_account" => Ok(Self::AddProxyAccount { account: None }),
                 "remove_proxy_account" => Ok(Self::RemoveProxyAccount { account: None }),
+                "reset_targets" => Ok(Self::ResetTargets),
                 _ => {
                     // Match against custom commands by cmd designation or name
                     custom_commands
@@ -444,6 +447,7 @@ impl std::fmt::Display for Call {
             Self::RemoveCollator { .. } => write!(f, "remove_collator"),
             Self::AddProxyAccount { .. } => write!(f, "add_proxy_account"),
             Self::RemoveProxyAccount { .. } => write!(f, "remove_proxy_account"),
+            Self::ResetTargets => write!(f, "reset_targets"),
         }
     }
 }
@@ -555,6 +559,7 @@ impl ToDescription for Call {
             Self::RemoveProxyAccount { .. } => {
                 "Unpin the selected proxy account".to_string()
             }
+            Self::ResetTargets => "Discard the targets drafted".to_string(),
         }
     }
 }
@@ -602,6 +607,7 @@ impl ToPlaceholder for Call {
                 "remove_proxy_account [<address>]".to_string()
             }
             Self::RemoveProxyAccount { .. } => "remove_proxy_account".to_string(),
+            Self::ResetTargets => "reset_targets".to_string(),
         }
     }
 }
@@ -650,6 +656,7 @@ impl ToMethod for Call {
             Self::RemoveCollator { .. } => "remove_collator".to_string(),
             Self::AddProxyAccount { .. } => "add_proxy_account".to_string(),
             Self::RemoveProxyAccount { .. } => "remove_proxy_account".to_string(),
+            Self::ResetTargets => "reset_targets".to_string(),
         }
     }
 }

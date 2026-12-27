@@ -306,10 +306,14 @@ pub async fn fetch_all_validators(
 ) -> Result<Response, Error> {
     let addr = node_runtime::storage().staking().validators();
 
-    let mut validators = Vec::<[u8; 32]>::new();
+    let mut validators = Vec::<([u8; 32], staking::ValidatorPrefs)>::new();
     let mut iter = api.storage().entry(addr).boxed()?.iter(()).await.boxed()?;
     while let Some(Ok(storage_kv)) = iter.next().await {
-        validators.push(get_account_bytes_from_storage_key(storage_kv.key_bytes()));
+        let data = storage_kv.value().decode().boxed()?;
+        let prefs =
+            staking::ValidatorPrefs::new(Perbill::from_parts(data.commission.0), data.blocked);
+        let account_bytes = get_account_bytes_from_storage_key(storage_kv.key_bytes());
+        validators.push((account_bytes, prefs));
     }
 
     Ok(Response::all_validators(validators))

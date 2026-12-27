@@ -231,6 +231,14 @@ impl ChainsList {
         false
     }
 
+    pub fn set_nominations_quota(&mut self, chain_key: &ChainKey, quota: u32) -> bool {
+        if let Some(chain) = self.chains.get_mut(chain_key) {
+            chain.set_nominations_quota(quota);
+            return true;
+        }
+        false
+    }
+
     pub fn set_total_staked(&mut self, chain_key: &ChainKey, value: Permill) -> bool {
         if let Some(chain) = self.chains.get_mut(chain_key) {
             chain.set_total_staked_pm(value);
@@ -508,6 +516,10 @@ impl ChainsList {
 
     pub fn update_total_nominators(&mut self, chain_key: &ChainKey, count: u32) -> bool {
         self.set_total_noms(chain_key, count)
+    }
+
+    pub fn update_nominations_quota(&mut self, chain_key: &ChainKey, quota: u32) -> bool {
+        self.set_nominations_quota(chain_key, quota)
     }
 
     pub fn update_total_staked(&mut self, chain_key: &ChainKey, value: Permill) -> bool {

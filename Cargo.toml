@@ -71,7 +71,6 @@ reqwest = { version = "0.12", features = ["json"] }
 rxing = "0.5"
 scale-encode = "0.10.1"
 scale-info = "2.11.6"
-secrecy = "0.8"
 self-replace = "1.5.0"
 semver = "1.0.28"
 serde = { version = "1.0", features = ["derive"] }

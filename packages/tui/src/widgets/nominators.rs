@@ -1,3 +1,4 @@
+use crate::widgets::input_field::InputFieldWidget;
 use crate::widgets::list_focus::ListFocus;
 use crate::widgets::validators_detailed_group::{GROUP_HEADER_HEIGHT, PADDING};
 use ratatui::widgets::TableState;
@@ -15,8 +16,30 @@ use suno_primitives::{
 };
 use suno_theme::Theme;
 
+/// The lists of the nominators main window the rows can be selected on.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum NominatorsPane {
+    #[default]
+    Nominators,
+    Candidates,
+    Targets,
+}
+
+impl NominatorsPane {
+    /// The lists in the order `tab` moves through them.
+    pub const ALL: [Self; 3] = [Self::Nominators, Self::Candidates, Self::Targets];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Nominators => "nominators",
+            Self::Candidates => "candidates",
+            Self::Targets => "targets",
+        }
+    }
+}
+
 /// The nominators listed in the config, one row each.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct NominatorsList {
     nominators: HashMap<AccountKey, Nominator>,
     nominators_order: Vec<AccountKey>,
@@ -24,12 +47,131 @@ pub struct NominatorsList {
     identity_requested: HashSet<AccountKey>,
     pub table_state: TableState,
     focus: ListFocus,
+    /// The list of the main window the rows are selected on
+    pane: NominatorsPane,
+    pub candidates_state: TableState,
+    pub targets_state: TableState,
+    /// Rows of candidates displayed, set when rendered
+    pub candidates_height: u16,
+    /// Filters the candidates
+    filter: InputFieldWidget,
+    query: String,
+    /// The targets drafted and not submitted yet, by nominator.
+    targets_drafted: HashMap<AccountKey, Vec<AccountBytes>>,
     pub scroll_offset: u16,
     viewport_height: u16,
     theme: Theme,
 }
 
+impl Default for NominatorsList {
+    fn default() -> Self {
+        Self {
+            nominators: HashMap::new(),
+            nominators_order: Vec::new(),
+            identity_requested: HashSet::new(),
+            table_state: TableState::default(),
+            focus: ListFocus::default(),
+            pane: NominatorsPane::default(),
+            candidates_state: TableState::default(),
+            targets_state: TableState::default(),
+            candidates_height: 0,
+            filter: InputFieldWidget::new_filter(),
+            query: String::new(),
+            targets_drafted: HashMap::new(),
+            scroll_offset: 0,
+            viewport_height: 0,
+            theme: Theme::default(),
+        }
+    }
+}
+
 impl NominatorsList {
+    pub fn filter(&self) -> &InputFieldWidget {
+        &self.filter
+    }
+
+    /// What is typed in the filter, in lowercase.
+    pub fn query(&self) -> &str {
+        &self.query
+    }
+
+    pub fn is_filtered(&self) -> bool {
+        !self.query.is_empty()
+    }
+
+    /// Edits the filter. When what is typed changes, the candidates start from the top.
+    pub fn edit_filter(&mut self, edit: impl FnOnce(&mut InputFieldWidget)) {
+        edit(&mut self.filter);
+        let query = self.filter.raw_value().to_lowercase();
+        if query != self.query {
+            self.query = query;
+            self.candidates_state = TableState::default();
+        }
+    }
+
+    /// Moves the selection to the candidates, unless there are none.
+    pub fn select_candidates(&mut self, len: usize) {
+        if len > 0 {
+            self.pane = NominatorsPane::Candidates;
+            select_first(&mut self.candidates_state);
+        }
+    }
+
+    /// Back to the list of nominators, e.g. when the list selected is left with no rows.
+    pub fn select_nominators(&mut self) {
+        self.pane = NominatorsPane::Nominators;
+    }
+
+    /// The targets of the nominator, as drafted if they were changed.
+    pub fn draft_targets<'a>(&'a self, nominator: &'a Nominator) -> &'a [AccountBytes] {
+        match self.targets_drafted.get(nominator.key()) {
+            Some(draft) => draft,
+            None => nominator.targets(),
+        }
+    }
+
+    pub fn has_draft(&self, key: &AccountKey) -> bool {
+        self.targets_drafted.contains_key(key)
+    }
+
+    /// Adds `target` to the draft of the nominator selected, or removes it when already there.
+    /// Returns false when it can't be added because the draft is full.
+    pub fn toggle_target(&mut self, target: AccountBytes, max: Option<u32>) -> bool {
+        let Some(nominator) = self.get_selected() else {
+            return true;
+        };
+        let key = nominator.key().clone();
+        let mut draft = self.draft_targets(nominator).to_vec();
+        if let Some(position) = draft.iter().position(|t| *t == target) {
+            draft.remove(position);
+        } else if max.is_none_or(|max| draft.len() < max as usize) {
+            draft.push(target);
+        } else {
+            return false;
+        }
+        self.targets_drafted.insert(key.clone(), draft);
+        self.drop_unchanged_draft(&key);
+        true
+    }
+
+    /// Discards the draft of the nominator.
+    pub fn reset_draft(&mut self, key: &AccountKey) {
+        self.targets_drafted.remove(key);
+    }
+
+    /// A draft with the same targets as on-chain, in any order, has nothing to submit.
+    fn drop_unchanged_draft(&mut self, key: &AccountKey) {
+        let (Some(draft), Some(nominator)) =
+            (self.targets_drafted.get(key), self.nominators.get(key))
+        else {
+            return;
+        };
+        let targets = nominator.targets();
+        if draft.len() == targets.len() && targets.iter().all(|t| draft.contains(t)) {
+            self.targets_drafted.remove(key);
+        }
+    }
+
     /// Adds the nominator, or its origins to the one already listed for the same stash.
     fn add(&mut self, nominator: Nominator) {
         let key = nominator.key().clone();
@@ -64,6 +206,96 @@ impl NominatorsList {
 
     pub fn set_focus(&mut self, focus: ListFocus) {
         self.focus = focus;
+        // The lists below the nominators are only reached from the main window
+        if !focus.selects_every_row() {
+            self.pane = NominatorsPane::Nominators;
+        }
+    }
+
+    pub fn pane(&self) -> NominatorsPane {
+        self.pane
+    }
+
+    /// The next list of the main window, or the previous one, skipping the ones with no rows,
+    /// `lens` being the rows of each in the order of `NominatorsPane::ALL`. There is none past
+    /// the first one, or past the nominators when there is nothing below them, or when the main
+    /// window doesn't drive the selection.
+    pub fn next_pane(&self, forward: bool, lens: [usize; 3]) -> Option<NominatorsPane> {
+        if self.focus != ListFocus::Main {
+            return None;
+        }
+        let current = self.pane as usize;
+        let has_rows = |i: &usize| lens[*i] > 0;
+        let next = if forward {
+            // After the last list it goes back to the nominators
+            (current + 1..lens.len())
+                .find(has_rows)
+                .or((current > 0).then_some(0))
+        } else {
+            (0..current).rev().find(has_rows)
+        };
+        next.map(|i| NominatorsPane::ALL[i])
+    }
+
+    /// Moves to the list given by `next_pane`. Returns false when there is none.
+    pub fn step_pane(&mut self, forward: bool, lens: [usize; 3]) -> bool {
+        let Some(next) = self.next_pane(forward, lens) else {
+            return false;
+        };
+        self.pane = next;
+        match self.pane {
+            NominatorsPane::Candidates => select_first(&mut self.candidates_state),
+            NominatorsPane::Targets => select_first(&mut self.targets_state),
+            NominatorsPane::Nominators => {}
+        }
+        true
+    }
+
+    /// Moves the selection from the candidates to the targets, or the other way around, unless
+    /// the other list has no rows. Each list keeps its position. Returns false when the
+    /// nominators are the list selected.
+    pub fn switch_pane(&mut self, lens: [usize; 3]) -> bool {
+        if self.focus != ListFocus::Main {
+            return false;
+        }
+        let other = match self.pane {
+            NominatorsPane::Nominators => return false,
+            NominatorsPane::Candidates => NominatorsPane::Targets,
+            NominatorsPane::Targets => NominatorsPane::Candidates,
+        };
+        if lens[other as usize] > 0 {
+            self.pane = other;
+            let state = match other {
+                NominatorsPane::Targets => &mut self.targets_state,
+                _ => &mut self.candidates_state,
+            };
+            if state.selected().is_none() {
+                select_first(state);
+            }
+        }
+        true
+    }
+
+    /// Moves the selection of the list below the nominators, which has `len` rows, wrapping
+    /// around. Returns false when the nominators are the list selected.
+    pub fn move_in_pane(&mut self, down: bool, len: usize) -> bool {
+        let state = match self.pane {
+            NominatorsPane::Nominators => return false,
+            NominatorsPane::Candidates => &mut self.candidates_state,
+            NominatorsPane::Targets => &mut self.targets_state,
+        };
+        if len > 0 {
+            let selected = state.selected().unwrap_or(0).min(len - 1);
+            let step = if down { 1 } else { len - 1 };
+            state.select(Some((selected + step) % len));
+        }
+        true
+    }
+
+    /// The lists below are of the nominator selected, so they start over with another one.
+    fn reset_pane_states(&mut self) {
+        self.candidates_state = TableState::default();
+        self.targets_state = TableState::default();
     }
 
     pub fn set_viewport_height(&mut self, height: u16) {
@@ -167,6 +399,7 @@ impl NominatorsList {
         let selected = self.selected_key().filter(|selected| selected != key);
         self.nominators.remove(key);
         self.identity_requested.remove(key);
+        self.targets_drafted.remove(key);
         self.nominators_order.retain(|k| k != key);
         self.restore_selection(selected);
     }
@@ -239,6 +472,7 @@ impl NominatorsList {
         if let Some(nominator) = self.nominators.get_mut(key) {
             nominator.set_nominations(nominations);
         }
+        self.drop_unchanged_draft(key);
     }
 
     pub fn add_proxy(&mut self, key: &AccountKey, proxy: ProxyKey) {
@@ -332,6 +566,7 @@ impl NominatorsList {
             self.scroll_offset = 0;
         }
         self.table_state.select(Some((selected + 1) % len));
+        self.reset_pane_states();
         self.ensure_selection_in_view();
     }
 
@@ -342,6 +577,7 @@ impl NominatorsList {
         }
         let selected = self.table_state.selected().unwrap_or(0).min(len - 1);
         self.table_state.select(Some((selected + len - 1) % len));
+        self.reset_pane_states();
         self.ensure_selection_in_view();
     }
 
@@ -398,6 +634,12 @@ impl NominatorsList {
                 group_y.saturating_add(GROUP_HEADER_HEIGHT + nominators.len() as u16 + PADDING);
         }
         0
+    }
+}
+
+fn select_first(state: &mut TableState) {
+    if state.selected().is_none() {
+        state.select(Some(0));
     }
 }
 
@@ -631,5 +873,67 @@ mod tests {
         assert_eq!(list.nominators_iter().count(), 3);
         let listed = list.nominators_iter().next().unwrap();
         assert!(listed.origins.is_config() && listed.origins.is_pinned());
+    }
+
+    #[test]
+    fn tab_moves_through_the_lists_with_rows_of_the_main_window() {
+        let mut list = NominatorsList::default();
+        assert!(!list.step_pane(true, [1, 2, 2]));
+
+        list.set_focus(ListFocus::Main);
+        assert!(list.step_pane(true, [1, 0, 2]));
+        assert_eq!(list.pane(), NominatorsPane::Targets);
+        assert!(list.move_in_pane(false, 2));
+        assert_eq!(list.targets_state.selected(), Some(1));
+        assert!(list.step_pane(true, [1, 0, 2]));
+        assert_eq!(list.pane(), NominatorsPane::Nominators);
+        assert!(!list.move_in_pane(true, 1));
+        // Backwards it leaves the lists from the nominators
+        assert!(!list.step_pane(false, [1, 0, 2]));
+
+        list.step_pane(true, [1, 2, 2]);
+        list.set_focus(ListFocus::Compact);
+        assert_eq!(list.pane(), NominatorsPane::Nominators);
+    }
+
+    #[test]
+    fn left_and_right_switch_between_the_candidates_and_the_targets() {
+        let mut list = NominatorsList::default();
+        list.set_focus(ListFocus::Main);
+        // The nominators keep left and right for the windows
+        assert!(!list.switch_pane([1, 3, 2]));
+
+        list.step_pane(true, [1, 3, 2]);
+        list.move_in_pane(true, 3);
+        assert!(list.switch_pane([1, 3, 2]));
+        assert_eq!(list.pane(), NominatorsPane::Targets);
+        assert!(list.switch_pane([1, 3, 2]));
+        assert_eq!(list.pane(), NominatorsPane::Candidates);
+        assert_eq!(list.candidates_state.selected(), Some(1));
+
+        // Nothing to switch to
+        assert!(list.switch_pane([1, 3, 0]));
+        assert_eq!(list.pane(), NominatorsPane::Candidates);
+    }
+
+    #[test]
+    fn the_draft_changes_the_targets_until_they_match_the_chain_again() {
+        let runtime = SupportedRuntime::AssetHubPolkadot;
+        let mut list = NominatorsList::default();
+        list.add(Nominator::new(runtime, AccountId32::from([9; 32])));
+        list.table_state.select(Some(0));
+        let key = list.get_selected().unwrap().key().clone();
+
+        assert!(list.toggle_target([1; 32], Some(16)));
+        assert!(list.has_draft(&key));
+        assert!(list.toggle_target([1; 32], Some(16)));
+        assert!(!list.has_draft(&key));
+
+        for id in 0..16 {
+            assert!(list.toggle_target([id as u8; 32], Some(16)));
+        }
+        assert!(!list.toggle_target([200; 32], Some(16)));
+        list.reset_draft(&key);
+        assert!(!list.has_draft(&key));
     }
 }

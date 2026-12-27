@@ -1,13 +1,16 @@
 use crate::bridge::{custom, sync, RuntimeCaller, RuntimeFetcher};
 use crate::section::Section;
+use crate::widgets::nominators_candidates::candidates;
+use crate::widgets::nominators_table::LastColumn;
+use crate::widgets::nominators_targets::{target_rows, Sign};
 use crate::widgets::{
     chains::ChainsList,
     collators::CollatorsList,
     help::HelpState,
     input_field::InputFieldWidget,
-    list_focus::ListFocus,
+    list_focus::{ListFocus, VISIBLE_ROWS_MARGIN},
     logs::LogsState,
-    nominators::NominatorsList,
+    nominators::{NominatorsList, NominatorsPane},
     popup::{Mode as PopupMode, Popup},
     proxies::ProxiesList,
     validators::ValidatorsList,
@@ -59,7 +62,7 @@ use suno_theme::Theme;
 use suno_tracing::LogEntry;
 use suno_update::update;
 use tokio::sync::mpsc;
-use tracing::{error, info};
+use tracing::{error, info, warn};
 use zeroize::Zeroizing;
 
 /// Application result type.
@@ -540,6 +543,10 @@ impl App {
                 match self.window {
                     Window::Validators => self.validators.select_first_match(),
                     Window::Collators => self.collators.select_first_match(),
+                    Window::Nominators => {
+                        let len = self.count_candidates();
+                        self.nominators.select_candidates(len);
+                    }
                     _ => {}
                 }
             }
@@ -570,33 +577,37 @@ impl App {
         match self.window {
             Window::Validators => self.validators.set_focus(ListFocus::Filter),
             Window::Collators => self.collators.set_focus(ListFocus::Filter),
+            Window::Nominators => self.nominators.set_focus(ListFocus::Filter),
             _ => {}
         }
     }
 
-    /// Edits the filter of the validators or the collators displayed.
+    /// Edits the filter of the validators, the collators or the nominators displayed.
     fn edit_filter(&mut self, edit: impl FnOnce(&mut InputFieldWidget)) {
         match self.window {
             Window::Validators => self.validators.edit_filter(edit),
             Window::Collators => self.collators.edit_filter(edit),
+            Window::Nominators => self.nominators.edit_filter(edit),
             _ => {}
         }
     }
 
-    /// Wheter the validators or the collators can be filtered.
+    /// Whether the validators, the collators or the nominators can be filtered.
     pub fn can_filter(&self) -> bool {
         match self.window {
             Window::Validators => !self.validators.is_empty(),
             Window::Collators => !self.collators.is_empty(),
+            Window::Nominators => !self.nominators.is_empty(),
             _ => false,
         }
     }
 
-    /// Whether the validators or the collators displayed are filtered.
+    /// Whether the validators, the collators or the nominators displayed are filtered.
     pub fn is_filtered(&self) -> bool {
         match self.window {
             Window::Validators => self.validators.is_filtered(),
             Window::Collators => self.collators.is_filtered(),
+            Window::Nominators => self.nominators.is_filtered(),
             _ => false,
         }
     }
@@ -639,6 +650,9 @@ impl App {
             }
             ChainAction::UpdateTotalNominators(chain_key, count) => {
                 self.chains.update_total_nominators(&chain_key, count);
+            }
+            ChainAction::UpdateNominationsQuota(chain_key, quota) => {
+                self.chains.update_nominations_quota(&chain_key, quota);
             }
             ChainAction::UpdateTotalStaked(chain_key, value) => {
                 self.chains.update_total_staked(&chain_key, value);
@@ -731,6 +745,7 @@ impl App {
         }
         self.fetch_collators_data(runtime, collator_keys.clone());
         self.spawn_at_latest_block(runtime, move |api_at, tx| {
+            sync::spawn_fetch_nominations_quota(api_at, runtime, tx);
             sync::spawn_fetch_nominators_on_connect(api_at, runtime, &nominator_keys, tx);
             sync::spawn_fetch_validators_on_connect(
                 api_at,
@@ -948,7 +963,8 @@ impl App {
     /// Fetches the data of the `keys` validators of the relay chain `runtime` that takes a fetch
     /// per validator, for the ones only found on-chain that are visible: the authority status, the
     /// session keys, the bonded stake (the ledger), the payee, the stake overview and the era points.
-    /// The rest, e.g. the prefs or the balance, is only fetched for the tracked ones.
+    /// The next prefs come with the list of all validators, and the rest, e.g. the balance, is
+    /// only fetched for the tracked ones.
     fn fetch_validators_data(&self, runtime: SupportedRuntime, keys: Vec<AccountKey>) {
         if keys.is_empty() {
             return;
@@ -1690,6 +1706,7 @@ impl App {
         }
 
         self.fetch_visible_validators_data();
+        self.fetch_visible_nominator_validators_data();
         self.fetch_visible_collators_data();
         self.fetch_missing_identities();
     }
@@ -1702,13 +1719,7 @@ impl App {
     /// collators are listed as the sets of the chains are fetched.
     fn fetch_missing_identities(&mut self) {
         match self.window {
-            Window::Validators => {
-                for (runtime, keys) in self.validators.get_keys_without_identity_requested() {
-                    if self.fetch_validators_identity(runtime, &keys) {
-                        self.validators.mark_identity_requested(&keys);
-                    }
-                }
-            }
+            Window::Validators => self.fetch_missing_validators_identities(),
             Window::Collators => {
                 for (runtime, keys) in self.collators.get_keys_without_identity_requested() {
                     if self.fetch_collators_identity(runtime, &keys) {
@@ -1722,8 +1733,18 @@ impl App {
                         self.nominators.mark_identity_requested(&keys);
                     }
                 }
+                // The validators listed below the nominators are displayed too
+                self.fetch_missing_validators_identities();
             }
             _ => {}
+        }
+    }
+
+    fn fetch_missing_validators_identities(&mut self) {
+        for (runtime, keys) in self.validators.get_keys_without_identity_requested() {
+            if self.fetch_validators_identity(runtime, &keys) {
+                self.validators.mark_identity_requested(&keys);
+            }
         }
     }
 
@@ -1769,7 +1790,10 @@ impl App {
                 self.collators.move_up();
             }
             Section::Nominators => {
-                self.nominators.move_up();
+                let len = self.nominators_pane_len(self.nominators.pane());
+                if !self.nominators.move_in_pane(false, len) {
+                    self.nominators.move_up();
+                }
             }
             Section::Proxies => {
                 self.proxies.move_up();
@@ -1809,7 +1833,10 @@ impl App {
                 self.collators.move_down();
             }
             Section::Nominators => {
-                self.nominators.move_down();
+                let len = self.nominators_pane_len(self.nominators.pane());
+                if !self.nominators.move_in_pane(true, len) {
+                    self.nominators.move_down();
+                }
             }
             Section::Proxies => {
                 self.proxies.move_down();
@@ -1819,6 +1846,9 @@ impl App {
     }
 
     fn prev_tab(&mut self) {
+        if self.switch_nominators_pane() {
+            return;
+        }
         if self.section.is_none() {
             if self.window == Window::first(CONFIG.features()) {
                 self.set_section(Section::Chains);
@@ -1832,6 +1862,9 @@ impl App {
 
     /// Focuses the window tabs, and when they already are, selects the next window.
     fn next_tab(&mut self) {
+        if self.switch_nominators_pane() {
+            return;
+        }
         if self.section.is_none() {
             self.next_window();
         } else {
@@ -1859,6 +1892,9 @@ impl App {
 
     /// Moves the active section up.
     pub fn section_up(&mut self) {
+        if self.step_nominators_pane(false) {
+            return;
+        }
         let config = CONFIG.clone();
         let section = self
             .section
@@ -1868,11 +1904,173 @@ impl App {
 
     /// Moves the active section down.
     pub fn section_down(&mut self) {
+        if self.step_nominators_pane(true) {
+            return;
+        }
         let config = CONFIG.clone();
         let section = self
             .section
             .down(&config.features, config.features.proxies_enabled());
         self.set_section(section);
+    }
+
+    /// Moves between the lists of the nominators window, before moving between sections.
+    fn step_nominators_pane(&mut self, forward: bool) -> bool {
+        if !self.window.is_nominators_selected() {
+            return false;
+        }
+        let lens = NominatorsPane::ALL.map(|pane| self.nominators_pane_len(pane));
+        self.nominators.step_pane(forward, lens)
+    }
+
+    /// The list of the nominators window `tab` moves to, if it stays on the window.
+    pub fn next_nominators_pane(&self) -> Option<NominatorsPane> {
+        if !self.window.is_nominators_selected() {
+            return None;
+        }
+        let lens = NominatorsPane::ALL.map(|pane| self.nominators_pane_len(pane));
+        self.nominators.next_pane(true, lens)
+    }
+
+    /// On the nominators window, left and right go between the candidates and the targets while
+    /// one of them is selected.
+    fn switch_nominators_pane(&mut self) -> bool {
+        if !self.window.is_nominators_selected() || self.popup.is_visible() {
+            return false;
+        }
+        let lens = NominatorsPane::ALL.map(|pane| self.nominators_pane_len(pane));
+        self.nominators.switch_pane(lens)
+    }
+
+    /// The rows of a list of the nominators window.
+    fn nominators_pane_len(&self, pane: NominatorsPane) -> usize {
+        let Some(nominator) = self.nominators.get_selected() else {
+            return 0;
+        };
+        match pane {
+            NominatorsPane::Nominators => 1,
+            NominatorsPane::Candidates => self.count_candidates(),
+            NominatorsPane::Targets => {
+                target_rows(nominator, self.nominators.draft_targets(nominator)).len()
+            }
+        }
+    }
+
+    /// The candidates of the nominator selected, the ones matching the filter.
+    fn nominator_candidates(&self) -> Vec<&Validator> {
+        self.nominators.get_selected().map_or_else(Vec::new, |n| {
+            let draft = self.nominators.draft_targets(n);
+            candidates(n, draft, &self.validators, self.nominators.query())
+        })
+    }
+
+    fn count_candidates(&self) -> usize {
+        self.nominator_candidates().len()
+    }
+
+    /// The validator selected on the lists below the nominators, and what the draft does to it
+    /// when it is a target.
+    fn nominators_selected_validator(&self) -> Option<(AccountKey, Option<Sign>)> {
+        let nominator = self.nominators.get_selected()?;
+        match self.nominators.pane() {
+            NominatorsPane::Nominators => None,
+            NominatorsPane::Candidates => self
+                .nominator_candidates()
+                .get(self.nominators.candidates_state.selected()?)
+                .map(|v| (v.key().clone(), None)),
+            NominatorsPane::Targets => {
+                let mut rows = target_rows(nominator, self.nominators.draft_targets(nominator));
+                let selected = self.nominators.targets_state.selected()?;
+                (selected < rows.len()).then(|| {
+                    let (key, sign) = rows.swap_remove(selected);
+                    (key, Some(sign))
+                })
+            }
+        }
+    }
+
+    /// The address of the row selected on the nominators window, the validator one when the
+    /// selection is on the lists below the nominators.
+    fn nominators_selected_address(&self) -> Option<String> {
+        if self.nominators.pane() == NominatorsPane::Nominators {
+            return self
+                .nominators
+                .get_selected()
+                .map(|n| n.to_address_string());
+        }
+        let (key, _) = self.nominators_selected_validator()?;
+        self.validators
+            .get_validator_by_key(&key)
+            .map(|v| v.to_address_string())
+    }
+
+    /// Adds the validator selected to the targets drafted, or removes it from them.
+    /// The number of validators the nominator selected can target, once its chain tells.
+    pub fn max_nominator_targets(&self) -> Option<u32> {
+        let runtime = self.nominators.get_selected()?.runtime();
+        self.chains
+            .get_chain_by_runtime(runtime)?
+            .nominations_quota()
+    }
+
+    fn toggle_draft_target(&mut self) {
+        let Some((key, sign)) = self.nominators_selected_validator() else {
+            return;
+        };
+        let is_blocked = self
+            .validators
+            .get_validator_by_key(&key)
+            .is_some_and(|v| v.prefs_next.blocked);
+        if sign.is_none() && is_blocked {
+            warn!("That validator does not accept nominations");
+            return;
+        }
+        let max_targets = self.max_nominator_targets();
+        if !self.nominators.toggle_target(key.bytes, max_targets) {
+            warn!("The nominator already has the maximum number of targets");
+        }
+        if self.nominators_pane_len(self.nominators.pane()) == 0 {
+            self.nominators.select_nominators();
+        }
+    }
+
+    /// Fetches the data of the validators only found on-chain that are displayed on the
+    /// nominators window, where their own stake is shown.
+    fn fetch_visible_nominator_validators_data(&mut self) {
+        if !self.window.is_nominators_selected() {
+            return;
+        }
+        let Some(nominator) = self.nominators.get_selected() else {
+            return;
+        };
+        if LastColumn::of(nominator.runtime()) != LastColumn::OwnStake {
+            return;
+        }
+        // The keys are only requested once, so both chains must be connected
+        let relay = nominator.runtime().relay_chain();
+        let is_connected = [Some(relay), relay.asset_hub_runtime()]
+            .into_iter()
+            .all(|r| r.is_some_and(|r| self.chains.get_api_and_block_hash(r).is_some()));
+        if !is_connected {
+            return;
+        }
+
+        let margin = usize::from(VISIBLE_ROWS_MARGIN);
+        let offset = self.nominators.candidates_state.offset();
+        let height = usize::from(self.nominators.candidates_height);
+        let mut keys: Vec<AccountKey> = self
+            .nominator_candidates()
+            .into_iter()
+            .skip(offset.saturating_sub(margin))
+            .take(height + 2 * margin)
+            .map(|v| v.key().clone())
+            .collect();
+        let draft = self.nominators.draft_targets(nominator);
+        keys.extend(target_rows(nominator, draft).into_iter().map(|(k, _)| k));
+
+        for (runtime, keys) in self.validators.take_unrequested(keys) {
+            self.fetch_validators_data(runtime, keys);
+        }
     }
 
     /// The section whose rows are displayed on the main window. It is the selected section,
@@ -2387,6 +2585,11 @@ impl App {
                 if self.nominators.focus() != ListFocus::Main {
                     return;
                 }
+                // Below the nominators, `space` drafts their targets
+                if self.nominators.pane() != NominatorsPane::Nominators {
+                    self.toggle_draft_target();
+                    return;
+                }
                 let Some(key) = self.nominators.get_selected().map(|n| n.key().clone()) else {
                     return;
                 };
@@ -2416,7 +2619,14 @@ impl App {
                 self.collators.get_highlighted_ref()?.origin.toggle_label()
             }
             Window::Nominators if self.nominators.focus() == ListFocus::Main => {
-                self.nominators.get_selected()?.origins.toggle_label()
+                if self.nominators.pane() == NominatorsPane::Nominators {
+                    return self.nominators.get_selected()?.origins.toggle_label();
+                }
+                Some(match self.nominators_selected_validator()?.1 {
+                    None => "add",
+                    Some(Sign::Remove) => "restore",
+                    Some(Sign::Keep | Sign::Add) => "remove",
+                })
             }
             _ => None,
         }
@@ -2482,11 +2692,9 @@ impl App {
 
     /// Shows the commands of the nominator selected.
     fn show_nominator_popup(&mut self) -> bool {
-        let Some(nominator) = self
-            .nominators
-            .get_selected()
-            .filter(|n| n.origins.is_pinned() || n.is_proxy_valid())
-        else {
+        let Some(nominator) = self.nominators.get_selected().filter(|n| {
+            n.origins.is_pinned() || n.is_proxy_valid() || self.nominators.has_draft(n.key())
+        }) else {
             return false;
         };
         let Some(active_era) = self
@@ -2496,7 +2704,11 @@ impl App {
         else {
             return false;
         };
-        self.popup.show_nominator_commands(nominator, active_era);
+        self.popup.show_nominator_commands(
+            nominator,
+            active_era,
+            self.nominators.has_draft(nominator.key()),
+        );
         true
     }
 
@@ -2863,6 +3075,10 @@ impl App {
         };
         let runtime = nominator.runtime();
         match call {
+            Call::ResetTargets => {
+                self.nominators.reset_draft(nominator.key());
+                self.close_popup();
+            }
             Call::RemoveNominator { .. } => {
                 let call = Call::RemoveNominator {
                     stash: Some(nominator.stash()),
@@ -3779,10 +3995,7 @@ impl App {
                         .collators
                         .get_selected_ref()
                         .map(|c| c.to_address_string()),
-                    Section::Nominators => self
-                        .nominators
-                        .get_selected()
-                        .map(|n| n.to_address_string()),
+                    Section::Nominators => self.nominators_selected_address(),
                     Section::Proxies => self.proxies.get_selected().map(|p| p.address()),
                     _ => None,
                 }

@@ -88,15 +88,23 @@ impl ValidatorPrefs {
         self.commission.deconstruct()
     }
 
-    pub fn blocked(&self) -> bool {
-        self.blocked
-    }
-
     pub fn commission_as_percentage(&self, decimal_places: usize) -> String {
         let percentage = self.commission() as f64 / 10_000_000.0;
         let formatted = format!("{:.prec$}", percentage, prec = decimal_places);
         let trimmed = formatted.trim_end_matches('0').trim_end_matches('.');
         format!("{}%", trimmed)
+    }
+
+    pub fn blocked(&self) -> bool {
+        self.blocked
+    }
+
+    pub fn blocked_symbol(&self) -> &'static str {
+        if self.blocked {
+            "⊘"
+        } else {
+            ""
+        }
     }
 }
 

@@ -1,7 +1,7 @@
 use crate::widgets::chain_header::render_network_header;
 use crate::widgets::chains::ChainsList;
 use crate::widgets::list_focus::ListFocus;
-use crate::widgets::nominators::NominatorsList;
+use crate::widgets::nominators::{NominatorsList, NominatorsPane};
 use crate::widgets::scrollbar::render_scrollbar;
 use crate::widgets::validators_detailed_group::{GROUP_HEADER_HEIGHT, PADDING};
 use ratatui::{
@@ -44,7 +44,11 @@ impl<'a> StatefulWidget for NominatorsDetailedGroupWidget<'a> {
         };
 
         // Values needed further down to render the table
-        let focus = state.focus();
+        // Shaded while the rows are selected on the lists below
+        let focus = match state.pane() {
+            NominatorsPane::Nominators => state.focus(),
+            _ => ListFocus::Compact,
+        };
         let is_active = focus.is_highlighted();
         let table_state = state.table_state;
 

@@ -98,11 +98,12 @@ impl ValidatorsList {
 
     /// Updates every validator of `runtime`, the relay chain, active or waiting. The validators
     /// not known yet are added as on-chain only ones, and the on-chain only ones that are no
-    /// longer in the set are removed. Returns the keys of the validators added.
+    /// longer in the set are removed. Every one gets its next preferences. Returns the keys of
+    /// the validators added.
     pub fn update_all_validators(
         &mut self,
         runtime: SupportedRuntime,
-        stashes: &[AccountBytes],
+        stashes: &[(AccountBytes, ValidatorPrefs)],
     ) -> Vec<ValidatorKey> {
         // An empty set is not a valid set of validators, so nothing changes
         if stashes.is_empty() {
@@ -111,20 +112,20 @@ impl ValidatorsList {
 
         let selected = self.selected_key();
         let mut added = Vec::new();
-        for bytes in stashes {
+        for (bytes, prefs) in stashes {
             let key = ValidatorKey::from_bytes(runtime, *bytes);
-            if self.validators.contains_key(&key) {
-                continue;
+            if !self.validators.contains_key(&key) {
+                self.add_validator(Validator::with_origin(
+                    runtime,
+                    AccountId32::from(*bytes),
+                    Origin::OnChain,
+                ));
+                added.push(key.clone());
             }
-            self.add_validator(Validator::with_origin(
-                runtime,
-                AccountId32::from(*bytes),
-                Origin::OnChain,
-            ));
-            added.push(key);
+            self.set_prefs_next(&key, *prefs);
         }
 
-        let keep: HashSet<&AccountBytes> = stashes.iter().collect();
+        let keep: HashSet<&AccountBytes> = stashes.iter().map(|(bytes, _)| bytes).collect();
         let stale: Vec<ValidatorKey> = self
             .validators
             .iter()
@@ -921,8 +922,18 @@ impl ValidatorsList {
     /// The validators only found on-chain that are visible and whose data wasn't requested
     /// yet, by runtime. They are marked as requested, so they are returned once.
     pub fn take_unrequested_visible(&mut self) -> HashMap<SupportedRuntime, Vec<ValidatorKey>> {
+        let keys = self.get_visible_keys();
+        self.take_unrequested(keys)
+    }
+
+    /// The ones of `keys` only found on-chain whose data wasn't requested yet, by runtime. They
+    /// are marked as requested, so they are returned once.
+    pub fn take_unrequested(
+        &mut self,
+        keys: Vec<ValidatorKey>,
+    ) -> HashMap<SupportedRuntime, Vec<ValidatorKey>> {
         let mut by_runtime: HashMap<SupportedRuntime, Vec<ValidatorKey>> = HashMap::new();
-        for key in self.get_visible_keys() {
+        for key in keys {
             let is_on_chain = self.validators.get(&key).is_some_and(|v| !v.is_tracked());
             if is_on_chain && self.requested.insert(key.clone()) {
                 by_runtime.entry(key.runtime).or_default().push(key);
@@ -1130,5 +1141,23 @@ mod tests {
         let unpinned = origins(&list, 5).unwrap();
         assert!(!unpinned.is_pinned() && unpinned.is_nominated());
         assert!(list.get_pinned().is_empty());
+    }
+
+    #[test]
+    fn every_validator_listed_gets_its_next_prefs() {
+        let mut list = ValidatorsList::default();
+        list.add_validator(validator(1, Origin::Pinned));
+        let prefs = ValidatorPrefs {
+            blocked: true,
+            ..Default::default()
+        };
+
+        // Both the one already listed and the one added
+        let added = list.update_all_validators(
+            SupportedRuntime::Kusama,
+            &[([1; 32], prefs), ([2; 32], prefs)],
+        );
+        assert_eq!(added.len(), 1);
+        assert!(list.validators_iter().all(|v| v.prefs_next.blocked));
     }
 }

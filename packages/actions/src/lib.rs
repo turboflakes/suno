@@ -178,6 +178,7 @@ pub enum ChainAction {
     UpdateTotalValidators(ChainKey, Counter),
     UpdateActiveNominators(ChainKey, Counter),
     UpdateTotalNominators(ChainKey, Counter),
+    UpdateNominationsQuota(ChainKey, Counter),
     UpdateCurrentSlot(ChainKey, BlockNumber, u64),
     UpdateSlotDuration(ChainKey, u64),
     UpdateSessionIndex(ChainKey, u32),
@@ -214,7 +215,7 @@ pub enum CollatorAction {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ValidatorAction {
-    UpdateAllValidators(SupportedRuntime, Vec<AccountBytes>),
+    UpdateAllValidators(SupportedRuntime, Vec<(AccountBytes, ValidatorPrefs)>),
     UpdateValidatorPrefs(ValidatorKey, ValidatorPrefs),
     UpdateValidatorPrefsNext(ValidatorKey, ValidatorPrefs),
     UpdatePoints(ValidatorKey, Points),

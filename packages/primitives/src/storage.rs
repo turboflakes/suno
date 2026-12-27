@@ -183,6 +183,7 @@ pub enum Response {
     ActiveNominators(Data<u32>),
     TotalValidators(Data<u32>),
     TotalNominators(Data<u32>),
+    NominationsQuota(Data<u32>),
     TxSubmitted(Data<TransactionProgress<CustomConfig, OnlineClientAtBlockImpl<CustomConfig>>>),
     TxValidated,
     TxBroadcasted,
@@ -200,7 +201,7 @@ pub enum Response {
     NominatorBalance(Data<BalanceData>),
     AuraAuthorities(Data<Vec<AccountBytes>>),
     SessionValidators(Data<Vec<AccountBytes>>),
-    AllValidators(Data<Vec<AccountBytes>>),
+    AllValidators(Data<Vec<(AccountBytes, ValidatorPrefs)>>),
     Invulnerables(Data<Vec<AccountBytes>>),
     Candidates(Data<Vec<(AccountBytes, Deposit)>>),
     LastAuthoredBlock(Data<LastAuthoredBlockData>),
@@ -260,6 +261,10 @@ impl Response {
 
     pub fn total_validators(value: u32) -> Self {
         Response::TotalValidators(Data::new(value))
+    }
+
+    pub fn nominations_quota(value: u32) -> Self {
+        Response::NominationsQuota(Data::new(value))
     }
 
     pub fn total_nominators(value: u32) -> Self {
@@ -362,7 +367,7 @@ impl Response {
         Response::AuraAuthorities(Data::new(authorities))
     }
 
-    pub fn all_validators(validators: Vec<AccountBytes>) -> Self {
+    pub fn all_validators(validators: Vec<(AccountBytes, ValidatorPrefs)>) -> Self {
         Response::AllValidators(Data::new(validators))
     }
 

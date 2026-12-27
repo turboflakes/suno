@@ -47,6 +47,8 @@ struct CollatorContext {
 struct NominatorContext {
     era: ActiveEra,
     nominator: Nominator,
+    /// Whether it has changes in targets and not submitted
+    has_changes: bool,
 }
 
 struct ProxyContext {
@@ -511,6 +513,10 @@ impl Popup {
             }
         });
 
+        if ctx.has_changes {
+            self.push_instruction(Call::ResetTargets);
+        }
+
         if is_pinned {
             self.push_instruction(Call::RemoveNominator {
                 stash: Some(ctx.nominator.stash()),
@@ -596,10 +602,16 @@ impl Popup {
         self.on_init(Context::CollatorMenu(Box::new(ctx)));
     }
 
-    pub fn show_nominator_commands(&mut self, nominator: &Nominator, active_era: ActiveEra) {
+    pub fn show_nominator_commands(
+        &mut self,
+        nominator: &Nominator,
+        active_era: ActiveEra,
+        has_changes: bool,
+    ) {
         let ctx = NominatorContext {
             era: active_era,
             nominator: nominator.clone(),
+            has_changes,
         };
         self.on_init(Context::NominatorMenu(Box::new(ctx)));
     }
@@ -1814,6 +1826,18 @@ mod tests {
             .into_iter()
             .map(|(k, _)| k)
             .collect()
+    }
+
+    #[test]
+    fn test_the_changes_of_a_nominator_can_be_discarded_from_its_commands() {
+        let runtime = SupportedRuntime::AssetHubKusama;
+        let nominator = Nominator::new(runtime, AccountId32::from([1; 32]));
+        let mut popup = Popup::default();
+        popup.show_nominator_commands(&nominator, ActiveEra::default(), true);
+        for c in "reset_targets".chars() {
+            popup.insert_input_char(c);
+        }
+        assert_eq!(popup.get_input_parsed_call(), Some(Call::ResetTargets));
     }
 
     #[test]

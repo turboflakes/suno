@@ -52,6 +52,12 @@ pub fn dispatch_response_action(
             )))
             .boxed()?;
         }
+        Response::NominationsQuota(data) => {
+            tx.send(Action::Chain(ChainAction::UpdateNominationsQuota(
+                runtime, data.value,
+            )))
+            .boxed()?;
+        }
         Response::AuthorityStatus(data) => {
             let rc_runtime = runtime.relay_chain();
             let account_key = AccountKey::from_bytes(rc_runtime, data.value.account);

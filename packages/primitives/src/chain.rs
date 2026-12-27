@@ -37,6 +37,8 @@ pub struct Chain {
     active_noms: u32,
     // Total nominators
     total_noms: u32,
+    // Validators a nominator can target
+    nominations_quota: Option<u32>,
     // Total staked rate
     total_staked_pm: Permill,
     // Aura consensus details (parachains only)
@@ -72,6 +74,7 @@ impl Chain {
             total_vals: 0,
             active_noms: 0,
             total_noms: 0,
+            nominations_quota: None,
             total_staked_pm: Permill::zero(),
             aura,
             state: ConnectionState::default(),
@@ -155,6 +158,10 @@ impl Chain {
 
     pub fn total_nominators_count(&self) -> u32 {
         self.total_noms
+    }
+
+    pub fn nominations_quota(&self) -> Option<u32> {
+        self.nominations_quota
     }
 
     pub fn waiting_nominators_count(&self) -> u32 {
@@ -254,6 +261,10 @@ impl Chain {
 
     pub fn set_total_noms(&mut self, counter: u32) {
         self.total_noms = counter;
+    }
+
+    pub fn set_nominations_quota(&mut self, quota: u32) {
+        self.nominations_quota = Some(quota);
     }
 
     pub fn set_total_staked_pm(&mut self, value: Permill) {
