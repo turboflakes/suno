@@ -48,6 +48,18 @@ pub async fn fetch_and_validate_proxy_account(
     let (BoundedVec(proxies), _) = fetch_account_proxies(api, stash).await?;
 
     for def in proxies {
+        if def.delegate == *proxy && def.proxy_type == ProxyType::Staking {
+            responses.push(Response::supported_proxy(
+                account_bytes,
+                SupportedProxy::Staking,
+            ));
+        }
+        if def.delegate == *proxy && def.proxy_type == ProxyType::StakingOperator {
+            responses.push(Response::supported_proxy(
+                account_bytes,
+                SupportedProxy::StakingOperator,
+            ));
+        }
         if def.delegate == *proxy && def.proxy_type == ProxyType::NonTransfer {
             responses.push(Response::supported_proxy(
                 account_bytes,
