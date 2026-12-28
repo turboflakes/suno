@@ -2562,6 +2562,11 @@ impl App {
                     self.validators.remove(&key);
                 }
                 save_pinned_validators(self.validators.get_pinned());
+                if origin.is_pinned() {
+                    if let Some(asset_hub_runtime) = key.runtime.asset_hub_runtime() {
+                        self.fetch_validators_proxy_status(asset_hub_runtime, vec![key]);
+                    }
+                }
             }
             Window::Collators => {
                 // Toggle pin only from the main window, not from the compact list
@@ -2579,6 +2584,9 @@ impl App {
                     self.collators.remove(&key);
                 }
                 save_pinned_collators(self.collators.get_pinned());
+                if origin.is_pinned() {
+                    self.fetch_collators_proxy_status(key.runtime, vec![key]);
+                }
             }
             Window::Nominators => {
                 // Toggle pin only from the main window, not from the compact list
