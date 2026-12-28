@@ -134,6 +134,11 @@ impl NominatorsList {
         self.targets_drafted.contains_key(key)
     }
 
+    /// The targets drafted for the nominator, none when there are no changes.
+    pub fn drafted_targets(&self, key: &AccountKey) -> Option<&[AccountBytes]> {
+        self.targets_drafted.get(key).map(Vec::as_slice)
+    }
+
     /// Adds `target` to the draft of the nominator selected, or removes it when already there.
     /// Returns false when it can't be added because the draft is full.
     pub fn toggle_target(&mut self, target: AccountBytes, max: Option<u32>) -> bool {

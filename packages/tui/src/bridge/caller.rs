@@ -85,6 +85,10 @@ impl RuntimeCaller for Runtime {
                     );
                     suno_asset_hub_polkadot::wrap_call_into_proxy(api, rc, stash, supported_proxy)
                 }
+                Call::Nominate { targets } => {
+                    let rc = suno_asset_hub_polkadot::extrinsics::staking_nominate(targets);
+                    suno_asset_hub_polkadot::wrap_call_into_proxy(api, rc, stash, supported_proxy)
+                }
                 Call::Chill => {
                     let rc = suno_asset_hub_polkadot::extrinsics::staking_chill();
                     suno_asset_hub_polkadot::wrap_call_into_proxy(api, rc, stash, supported_proxy)
@@ -168,6 +172,10 @@ impl RuntimeCaller for Runtime {
                         commission.deconstruct(),
                         blocked,
                     );
+                    suno_asset_hub_kusama::wrap_call_into_proxy(api, rc, stash, supported_proxy)
+                }
+                Call::Nominate { targets } => {
+                    let rc = suno_asset_hub_kusama::extrinsics::staking_nominate(targets);
                     suno_asset_hub_kusama::wrap_call_into_proxy(api, rc, stash, supported_proxy)
                 }
                 Call::Chill => {
@@ -254,6 +262,10 @@ impl RuntimeCaller for Runtime {
                     );
                     suno_asset_hub_paseo::wrap_call_into_proxy(api, rc, stash, supported_proxy)
                 }
+                Call::Nominate { targets } => {
+                    let rc = suno_asset_hub_paseo::extrinsics::staking_nominate(targets);
+                    suno_asset_hub_paseo::wrap_call_into_proxy(api, rc, stash, supported_proxy)
+                }
                 Call::Chill => {
                     let rc = suno_asset_hub_paseo::extrinsics::staking_chill();
                     suno_asset_hub_paseo::wrap_call_into_proxy(api, rc, stash, supported_proxy)
@@ -335,6 +347,10 @@ impl RuntimeCaller for Runtime {
                         commission.deconstruct(),
                         blocked,
                     );
+                    suno_asset_hub_westend::wrap_call_into_proxy(api, rc, stash, supported_proxy)
+                }
+                Call::Nominate { targets } => {
+                    let rc = suno_asset_hub_westend::extrinsics::staking_nominate(targets);
                     suno_asset_hub_westend::wrap_call_into_proxy(api, rc, stash, supported_proxy)
                 }
                 Call::Chill => {

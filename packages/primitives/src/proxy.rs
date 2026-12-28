@@ -54,6 +54,7 @@ impl SupportedProxy {
             (Self::Staking, Call::SetPayee { .. }) => true,
             (Self::Staking, Call::Validate { .. }) => true,
             (Self::Staking, Call::Chill) => true,
+            (Self::Staking, Call::Nominate { .. }) => true,
             (Self::Staking, Call::SetKeys { .. }) => true,
             (Self::Staking, Call::PurgeKeys) => true,
             // TODO: implement Kick
@@ -75,6 +76,7 @@ impl SupportedProxy {
             (Self::NonTransfer, Call::SetPayee { .. }) => true,
             (Self::NonTransfer, Call::Validate { .. }) => true,
             (Self::NonTransfer, Call::Chill) => true,
+            (Self::NonTransfer, Call::Nominate { .. }) => true,
             (Self::NonTransfer, Call::SetKeys { .. }) => true,
             (Self::NonTransfer, Call::PurgeKeys) => true,
             (Self::NonTransfer, Call::SetSessionKeys { .. }) => true,

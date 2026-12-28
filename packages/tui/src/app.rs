@@ -2700,7 +2700,14 @@ impl App {
         self.popup.show_nominator_commands(
             nominator,
             active_era,
-            self.nominators.has_draft(nominator.key()),
+            self.nominators
+                .drafted_targets(nominator.key())
+                .map(|targets| {
+                    targets
+                        .iter()
+                        .map(|target| AccountId32::from(*target))
+                        .collect()
+                }),
         );
         true
     }
@@ -3079,6 +3086,17 @@ impl App {
                 self.add_account(call, runtime);
             }
             call => {
+                let call = match call {
+                    Call::Nominate { .. } => Call::Nominate {
+                        targets: self
+                            .nominators
+                            .draft_targets(&nominator)
+                            .iter()
+                            .map(|target| AccountId32::from(*target))
+                            .collect(),
+                    },
+                    call => call,
+                };
                 let Some((proxy_account_id, supported_proxy)) = nominator.get_proxy_for(&call)
                 else {
                     error!("No signer is defined for {}", runtime);

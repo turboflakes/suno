@@ -158,6 +158,10 @@ const STAKING_EXTRINSICS: &[HelpEntry] = &[
         "Validate requires one of `Staking`, `StakingOperator` or `NonTransfer` proxy.",
     ),
     (
+        "/nominate ",
+        "Nominate the targets drafted. Requires one of `Staking` or `NonTransfer` proxy.",
+    ),
+    (
         "/chill ",
         "Chill requires one of `Staking`, `StakingOperator` or `NonTransfer` proxy.",
     ),

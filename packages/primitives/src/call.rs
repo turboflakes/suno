@@ -54,6 +54,10 @@ pub enum Call {
         blocked: bool,
     },
     Chill,
+    /// Nominates the targets drafted for a nominator, which replace the ones on-chain
+    Nominate {
+        targets: Vec<AccountId32>,
+    },
     SetKeys {
         keys: Keys,
         proof: Proof,
@@ -163,6 +167,7 @@ impl Call {
         match input.split_once(' ') {
             None => match input {
                 "chill" => Ok(Self::Chill),
+                "nominate" => Ok(Self::Nominate { targets: vec![] }),
                 "purge_keys" => match context {
                     CallContext::Validator => Ok(Self::PurgeKeys),
                     CallContext::Collator => Ok(Self::PurgeSessionKeys),
@@ -429,6 +434,7 @@ impl std::fmt::Display for Call {
             Self::SetPayee { .. } => write!(f, "set_payee"),
             Self::Validate { .. } => write!(f, "validate"),
             Self::Chill => write!(f, "chill"),
+            Self::Nominate { .. } => write!(f, "nominate"),
             Self::SetKeys { .. } => write!(f, "set_keys"),
             Self::PurgeKeys => write!(f, "purge_keys"),
             Self::SetSessionKeys { .. } => write!(f, "set_keys"),
@@ -494,6 +500,10 @@ impl ToDescription for Call {
                 "Validate or change commission settings, or enable/disable nominations".to_string()
             }
             Self::Chill => "No intention to validate or nominate".to_string(),
+            Self::Nominate { targets } => {
+                let noun = if targets.len() == 1 { "target" } else { "targets" };
+                format!("Nominate the {} {noun} selected", targets.len())
+            }
             Self::SetKeys { .. } => {
                 "Set session keys using the output of the `author_rotateKeysWithOwner` RPC call"
                     .to_string()
@@ -581,6 +591,7 @@ impl ToPlaceholder for Call {
                 "validate <value-in-percentage> [blocked <yes|no>]".to_string()
             }
             Self::Chill => "chill".to_string(),
+            Self::Nominate { .. } => "nominate".to_string(),
             Self::SetKeys { .. } => "set_keys <hex-session-keys> <hex-proof>".to_string(),
             Self::PurgeKeys => "purge_keys".to_string(),
             Self::SetSessionKeys { .. } => "set_keys <hex-keys> <hex-proof>".to_string(),
@@ -630,6 +641,7 @@ impl ToMethod for Call {
                 commission.deconstruct()
             ),
             Self::Chill => "staking.chill".to_string(),
+            Self::Nominate { targets } => format!("staking.nominate {} targets", targets.len()),
             Self::SetKeys { keys, proof } => {
                 format!("staking_rc_client.set_keys {keys} {proof}")
             }

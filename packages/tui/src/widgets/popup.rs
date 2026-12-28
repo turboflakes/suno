@@ -19,6 +19,7 @@ use suno_actions::{ChainSpecsContext, ConfirmationContext, MetadataContext, Thre
 use suno_config::{FeatureState, SupportedRuntime, CONFIG};
 use suno_primitives::{
     call::{Call, CallContext},
+    display::to_address_string,
     entry::{Command, Entry, ToDescription, ToMethod},
     proxy::ProxyState,
     session::{CollatorSessionKeys, Keys, Proof},
@@ -47,8 +48,8 @@ struct CollatorContext {
 struct NominatorContext {
     era: ActiveEra,
     nominator: Nominator,
-    /// Whether it has changes in targets and not submitted
-    has_changes: bool,
+    /// The targets drafted and not submitted, none when there are no changes
+    drafted: Option<Vec<AccountId32>>,
 }
 
 struct ProxyContext {
@@ -531,13 +532,20 @@ impl Popup {
                 self.push_instruction(set_payee);
             }
 
+            let targets = ctx.drafted.clone().unwrap_or_default();
+            let has_targets = !targets.is_empty();
+            let nominate = Call::Nominate { targets };
+            if p.can_call(&nominate) && nominator.is_bonded() && has_targets {
+                self.push_instruction(nominate);
+            }
+
             let chill = Call::Chill;
             if p.can_call(&chill) && nominator.is_nominating() {
                 self.push_instruction(chill);
             }
         });
 
-        if ctx.has_changes {
+        if ctx.drafted.is_some() {
             self.push_instruction(Call::ResetTargets);
         }
 
@@ -630,12 +638,12 @@ impl Popup {
         &mut self,
         nominator: &Nominator,
         active_era: ActiveEra,
-        has_changes: bool,
+        drafted: Option<Vec<AccountId32>>,
     ) {
         let ctx = NominatorContext {
             era: active_era,
             nominator: nominator.clone(),
-            has_changes,
+            drafted,
         };
         self.on_init(Context::NominatorMenu(Box::new(ctx)));
     }
@@ -1515,7 +1523,7 @@ impl Popup {
         let runtime_version_value = format!("{}/{}", ctx.runtime.legacy_name(), ctx.spec_version);
         let stash = ctx.stash_identity.clone();
         let proxy = ctx.proxy_identity.clone();
-        let method = truncate_method(&ctx.call, 64);
+        let method = truncate_method(&ctx.call, ctx.runtime.account_format(), 64);
         let call_data = truncate_hex(&ctx.call_data_bytes, 24);
         let qr_bytes = if ctx.runtime.is_qrcode_enabled() {
             Some(ctx.qr_bytes.clone())
@@ -1805,7 +1813,20 @@ fn to_slug(name: &str) -> String {
     format!("/{}", to_slug_body(name))
 }
 
-fn truncate_method(call: &Call, max_length: usize) -> String {
+/// The method with the start of each target, in the format of the chain.
+fn nominate_method(targets: &[AccountId32], account_format: u16) -> String {
+    let mut method = "staking.nominate".to_string();
+    for target in targets.iter() {
+        let address = to_address_string(target, account_format);
+        method.push_str(&format!(" {}..", &address[..4]));
+    }
+    method
+}
+
+fn truncate_method(call: &Call, account_format: u16, max_length: usize) -> String {
+    if let Call::Nominate { targets } = call {
+        return nominate_method(targets, account_format);
+    }
     let method = call.to_method();
     if method.len() > max_length {
         format!("{}..", method.chars().take(max_length).collect::<String>())
@@ -1829,6 +1850,10 @@ fn truncate_hex(bytes: &[u8], max_length: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use suno_primitives::{
+        proxy::{ProxyKey, SupportedProxy},
+        staking::StakeLedger,
+    };
 
     /// A chain menu with the add validator command, set up without reading the config.
     fn chain_menu() -> Popup {
@@ -1857,11 +1882,49 @@ mod tests {
         let runtime = SupportedRuntime::AssetHubKusama;
         let nominator = Nominator::new(runtime, AccountId32::from([1; 32]));
         let mut popup = Popup::default();
-        popup.show_nominator_commands(&nominator, ActiveEra::default(), true);
+        popup.show_nominator_commands(
+            &nominator,
+            ActiveEra::default(),
+            Some(vec![AccountId32::from([2; 32])]),
+        );
         for c in "reset_targets".chars() {
             popup.insert_input_char(c);
         }
         assert_eq!(popup.get_input_parsed_call(), Some(Call::ResetTargets));
+    }
+
+    #[test]
+    fn test_nominate_method_lists_the_start_of_the_targets() {
+        let targets = vec![AccountId32::from([1; 32]); 7];
+        let start = format!(" {}..", &to_address_string(&targets[0], 0)[..4]);
+        assert_eq!(
+            truncate_method(&Call::Nominate { targets }, 0, 64),
+            format!("staking.nominate{}", start.repeat(7))
+        );
+    }
+
+    #[test]
+    fn test_nominate_needs_targets_drafted_and_a_proxy_able_to() {
+        let runtime = SupportedRuntime::AssetHubPolkadot;
+        let is_listed = |proxy_type, drafted: Option<usize>| {
+            let drafted = drafted.map(|n| vec![AccountId32::from([2; 32]); n]);
+            let mut nominator = Nominator::new(runtime, AccountId32::from([1; 32]));
+            nominator.set_ledger(StakeLedger::new(10, 10, vec![]));
+            nominator.proxies.insert(ProxyKey::new(runtime, proxy_type));
+            let mut popup = Popup::default();
+            popup.show_nominator_commands(&nominator, ActiveEra::default(), drafted);
+            for c in "nominate".chars() {
+                popup.insert_input_char(c);
+            }
+            popup.get_input_parsed_call() == Some(Call::Nominate { targets: vec![] })
+        };
+
+        assert!(is_listed(SupportedProxy::Staking, Some(1)));
+        assert!(is_listed(SupportedProxy::NonTransfer, Some(1)));
+        assert!(!is_listed(SupportedProxy::StakingOperator, Some(1)));
+        // No changes to submit, or every target removed
+        assert!(!is_listed(SupportedProxy::Staking, None));
+        assert!(!is_listed(SupportedProxy::Staking, Some(0)));
     }
 
     #[test]
