@@ -22,6 +22,7 @@ use suno_primitives::{
     balance::Balance,
     node_account::get_account_bytes_from_storage_key,
     proxy::SupportedProxy,
+    session::CollatorSessionKeys,
     staking,
     staking::{Chunk, Payee},
     AccountKey, Response,
@@ -481,7 +482,10 @@ pub async fn fetch_collators_queued_keys(
             *found = true;
             responses.push(Response::collator_queued_keys(
                 bytes,
-                Some(session_keys.aura.0),
+                Some(CollatorSessionKeys::new(
+                    session_keys.aura.0,
+                    Some(session_keys.authority_discovery.0),
+                )),
             ));
         }
     }
@@ -505,7 +509,10 @@ pub async fn fetch_collator_next_keys(
     if let Some(session_keys) = fetch_session_next_keys(api, stash).await? {
         return Ok(Response::collator_next_keys(
             account_bytes,
-            Some(session_keys.aura.0),
+            Some(CollatorSessionKeys::new(
+                session_keys.aura.0,
+                Some(session_keys.authority_discovery.0),
+            )),
         ));
     }
 

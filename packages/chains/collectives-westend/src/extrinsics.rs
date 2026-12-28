@@ -14,7 +14,7 @@ use suno_config::CustomConfig;
 use suno_error::{Error, ResultExt};
 use suno_primitives::{
     proxy::SupportedProxy,
-    session::{AuraKey, Proof},
+    session::{CollatorSessionKeys, Proof},
     tx::Bytes,
 };
 
@@ -34,13 +34,15 @@ pub fn wrap_call_into_proxy(
     Ok(payload)
 }
 
-pub fn session_set_keys(aura_key: AuraKey, proof: Proof) -> RuntimeCall {
-    RuntimeCall::Session(SessionCall::set_keys {
+pub fn session_set_keys(keys: CollatorSessionKeys, proof: Proof) -> Result<RuntimeCall, Error> {
+    let aura = keys.aura_only().boxed()?;
+
+    Ok(RuntimeCall::Session(SessionCall::set_keys {
         keys: SessionKeys {
-            aura: AuraPublic(aura_key.into_bytes()),
+            aura: AuraPublic(aura),
         },
         proof: proof.into_bytes(),
-    })
+    }))
 }
 
 pub fn session_purge_keys() -> RuntimeCall {

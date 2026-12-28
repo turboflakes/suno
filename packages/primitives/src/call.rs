@@ -1,5 +1,5 @@
 use crate::entry::{AsBytes, ToDescription, ToHex, ToJson, ToMethod, ToPlaceholder};
-use crate::session::{AuraKey, Keys, KeysError, Proof, ProofError};
+use crate::session::{CollatorSessionKeys, Keys, KeysError, Proof, ProofError};
 use crate::staking::{Payee, PayeeError};
 use serde::{Deserialize, Serialize};
 use sp_arithmetic::Perbill;
@@ -60,7 +60,7 @@ pub enum Call {
     },
     PurgeKeys,
     SetSessionKeys {
-        aura_key: AuraKey,
+        keys: CollatorSessionKeys,
         proof: Proof,
     },
     PurgeSessionKeys,
@@ -240,11 +240,12 @@ impl Call {
                                 Ok(Self::SetKeys { keys, proof })
                             }
                             CallContext::Collator => {
-                                let aura_key = AuraKey::from_str(keys).map_err(|e| match e {
-                                    KeysError::MissingHex => CallError::MissingArgumentSilent,
-                                    e => CallError::InvalidKeys(e),
-                                })?;
-                                Ok(Self::SetSessionKeys { aura_key, proof })
+                                let keys =
+                                    CollatorSessionKeys::from_str(keys).map_err(|e| match e {
+                                        KeysError::MissingHex => CallError::MissingArgumentSilent,
+                                        e => CallError::InvalidKeys(e),
+                                    })?;
+                                Ok(Self::SetSessionKeys { keys, proof })
                             }
                         }
                     }
@@ -436,7 +437,7 @@ impl ToDescription for Call {
                     .to_string()
             }
             Self::PurgeKeys => "Remove the validator's session keys".to_string(),
-            Self::SetSessionKeys { .. } => "Set the Aura session key using the output of the `author_rotateKeysWithOwner` RPC call".to_string(),
+            Self::SetSessionKeys { .. } => "Set the collator session keys using the output of the `author_rotateKeysWithOwner` RPC call".to_string(),
             Self::PurgeSessionKeys => "Remove the collator's session key".to_string(),
             Self::RegisterAsCandidate => {
                 "Register as a collator candidate, using registered session key".to_string()
@@ -498,7 +499,7 @@ impl ToPlaceholder for Call {
             Self::Chill => "chill".to_string(),
             Self::SetKeys { .. } => "set_keys <hex-session-keys> <hex-proof>".to_string(),
             Self::PurgeKeys => "purge_keys".to_string(),
-            Self::SetSessionKeys { .. } => "set_keys <hex-aura-key> <hex-proof>".to_string(),
+            Self::SetSessionKeys { .. } => "set_keys <hex-keys> <hex-proof>".to_string(),
             Self::PurgeSessionKeys => "purge_keys".to_string(),
             Self::RegisterAsCandidate => "register_as_candidate".to_string(),
             Self::LeaveIntent => "leave_intent".to_string(),
@@ -541,8 +542,8 @@ impl ToMethod for Call {
                 format!("staking_rc_client.set_keys {keys} {proof}")
             }
             Self::PurgeKeys => "staking_rc_client.purge_keys".to_string(),
-            Self::SetSessionKeys { aura_key, proof } => {
-                format!("session.set_keys {aura_key} {proof}")
+            Self::SetSessionKeys { keys, proof } => {
+                format!("session.set_keys {keys} {proof}")
             }
             Self::PurgeSessionKeys => "session.purge_keys".to_string(),
             Self::RegisterAsCandidate => "collator_selection.register_as_candidate".to_string(),

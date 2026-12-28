@@ -21,7 +21,7 @@ use suno_primitives::{
     call::{Call, CallContext},
     entry::{Command, Entry, ToDescription, ToMethod},
     proxy::ProxyState,
-    session::{AuraKey, Keys, Proof},
+    session::{CollatorSessionKeys, Keys, Proof},
     staking::Payee,
     AccountDisplay, Chain, Collator, NodeHost, Validator,
 };
@@ -250,7 +250,7 @@ impl Popup {
                 payee: Payee::default(),
                 max: Some(ctx.validator.free_balance_extended(4)),
             };
-            if p.proxy_type().can_call(&bond) && ctx.validator.is_unknown() {
+            if p.can_call(&bond) && ctx.validator.is_unknown() {
                 self.options.push(Entry::new(Command::Instruction {
                     call: bond,
                     bytes: None,
@@ -261,7 +261,7 @@ impl Popup {
                 amount: 0,
                 max: Some(ctx.validator.free_balance_extended(4)),
             };
-            if p.proxy_type().can_call(&bond_extra)
+            if p.can_call(&bond_extra)
                 && ctx.validator.is_active_or_waiting()
                 && ctx.validator.free_balance() > 0
             {
@@ -275,7 +275,7 @@ impl Popup {
                 amount: 0,
                 max: Some(ctx.validator.bounded_extended(4)),
             };
-            if p.proxy_type().can_call(&unbond)
+            if p.can_call(&unbond)
                 && ctx.validator.is_active_or_waiting()
                 && ctx.validator.bounded() > 0
             {
@@ -289,7 +289,7 @@ impl Popup {
                 amount: 0,
                 max: Some(ctx.validator.unlocking_extended(ctx.era, 4)),
             };
-            if p.proxy_type().can_call(&rebond)
+            if p.can_call(&rebond)
                 && ctx.validator.is_active_or_waiting()
                 && ctx.validator.unlocking(ctx.era) > 0
             {
@@ -302,7 +302,7 @@ impl Popup {
             let withdraw = Call::WithdrawUnbonded {
                 max: Some(ctx.validator.unlocked_extended(ctx.era, 4)),
             };
-            if p.proxy_type().can_call(&withdraw)
+            if p.can_call(&withdraw)
                 && ctx.validator.is_active_or_waiting()
                 && ctx.validator.unlocked(ctx.era) > 0
             {
@@ -315,7 +315,7 @@ impl Popup {
             let set_payee = Call::SetPayee {
                 payee: Payee::default(),
             };
-            if p.proxy_type().can_call(&set_payee) && ctx.validator.is_active_or_waiting() {
+            if p.can_call(&set_payee) && ctx.validator.is_active_or_waiting() {
                 self.options.push(Entry::new(Command::Instruction {
                     call: set_payee,
                     bytes: None,
@@ -326,7 +326,7 @@ impl Popup {
                 commission: Perbill::from_percent(0),
                 blocked: false,
             };
-            if p.proxy_type().can_call(&validate) {
+            if p.can_call(&validate) {
                 self.options.push(Entry::new(Command::Instruction {
                     call: validate,
                     bytes: None,
@@ -334,7 +334,7 @@ impl Popup {
             }
 
             let chill = Call::Chill;
-            if p.proxy_type().can_call(&chill) && ctx.validator.is_active_or_waiting() {
+            if p.can_call(&chill) && ctx.validator.is_active_or_waiting() {
                 self.options.push(Entry::new(Command::Instruction {
                     call: chill,
                     bytes: None,
@@ -345,7 +345,7 @@ impl Popup {
                 keys: Keys::default(),
                 proof: Proof::default(),
             };
-            if p.proxy_type().can_call(&set_keys) {
+            if p.can_call(&set_keys) {
                 self.options.push(Entry::new(Command::Instruction {
                     call: set_keys,
                     bytes: None,
@@ -353,7 +353,7 @@ impl Popup {
             }
 
             let purge_keys = Call::PurgeKeys;
-            if p.proxy_type().can_call(&purge_keys)
+            if p.can_call(&purge_keys)
                 && ctx.validator.is_active_or_waiting()
                 && ctx.validator.has_keys()
             {
@@ -393,9 +393,7 @@ impl Popup {
 
         ctx.collator.proxies.iter().for_each(|p| {
             let register_as_candidate = Call::RegisterAsCandidate;
-            if p.proxy_type().can_call(&register_as_candidate)
-                && ctx.collator.is_exiting_or_unknown()
-            {
+            if p.can_call(&register_as_candidate) && ctx.collator.is_exiting_or_unknown() {
                 self.options.push(Entry::new(Command::Instruction {
                     call: register_as_candidate,
                     bytes: None,
@@ -403,9 +401,7 @@ impl Popup {
             }
 
             let leave_intent = Call::LeaveIntent;
-            if p.proxy_type().can_call(&leave_intent)
-                && ctx.collator.is_permissionless_or_candidate()
-            {
+            if p.can_call(&leave_intent) && ctx.collator.is_permissionless_or_candidate() {
                 self.options.push(Entry::new(Command::Instruction {
                     call: leave_intent,
                     bytes: None,
@@ -417,9 +413,7 @@ impl Popup {
                 current_deposit: Some(ctx.collator.deposit_extended(4)),
                 max: Some(ctx.collator.free_balance_extended(4)),
             };
-            if p.proxy_type().can_call(&update_bond)
-                && ctx.collator.is_permissionless_or_candidate()
-            {
+            if p.can_call(&update_bond) && ctx.collator.is_permissionless_or_candidate() {
                 self.options.push(Entry::new(Command::Instruction {
                     call: update_bond,
                     bytes: None,
@@ -430,7 +424,7 @@ impl Popup {
                 deposit: 0,
                 target: ctx.collator.stash(),
             };
-            if p.proxy_type().can_call(&take_candidate_slot) && !ctx.collator.is_invulnerable() {
+            if p.can_call(&take_candidate_slot) && !ctx.collator.is_invulnerable() {
                 self.options.push(Entry::new(Command::Instruction {
                     call: take_candidate_slot,
                     bytes: None,
@@ -438,10 +432,10 @@ impl Popup {
             }
 
             let set_session_keys = Call::SetSessionKeys {
-                aura_key: AuraKey::default(),
+                keys: CollatorSessionKeys::default(),
                 proof: Proof::default(),
             };
-            if p.proxy_type().can_call(&set_session_keys) {
+            if p.can_call(&set_session_keys) {
                 self.options.push(Entry::new(Command::Instruction {
                     call: set_session_keys,
                     bytes: None,
@@ -449,7 +443,7 @@ impl Popup {
             }
 
             let purge_session_keys = Call::PurgeSessionKeys;
-            if p.proxy_type().can_call(&purge_session_keys) && ctx.collator.has_keys() {
+            if p.can_call(&purge_session_keys) && ctx.collator.has_keys() {
                 self.options.push(Entry::new(Command::Instruction {
                     call: purge_session_keys,
                     bytes: None,
