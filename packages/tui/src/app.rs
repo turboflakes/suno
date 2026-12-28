@@ -2593,22 +2593,10 @@ impl App {
                 if self.nominators.focus() != ListFocus::Main {
                     return;
                 }
-                // Below the nominators, `space` drafts their targets
+                // Only toggle nominator candidates and targets
                 if self.nominators.pane() != NominatorsPane::Nominators {
                     self.toggle_draft_target();
-                    return;
                 }
-                let Some(key) = self.nominators.get_selected().map(|n| n.key().clone()) else {
-                    return;
-                };
-                let Some(origins) = self.nominators.toggle_pinned(&key) else {
-                    return;
-                };
-                // The nominators only found on-chain are never listed
-                if origins.is_onchain() {
-                    self.nominators.remove(&key);
-                }
-                save_pinned_nominators(self.nominators.get_pinned());
             }
             _ => {}
         }
@@ -2627,9 +2615,6 @@ impl App {
                 self.collators.get_highlighted_ref()?.origin.toggle_label()
             }
             Window::Nominators if self.nominators.focus() == ListFocus::Main => {
-                if self.nominators.pane() == NominatorsPane::Nominators {
-                    return self.nominators.get_selected()?.origins.toggle_label();
-                }
                 Some(match self.nominators_selected_validator()?.1 {
                     None => "add",
                     Some(Sign::Remove) => "restore",
