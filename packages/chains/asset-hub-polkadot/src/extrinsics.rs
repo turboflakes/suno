@@ -8,6 +8,7 @@ use crate::node_runtime::runtime_types::{
     pallet_staking_async::ValidatorPrefs,
     pallet_staking_async_rc_client::pallet::Call as StakingRcClientCall,
     sp_arithmetic::per_things::Perbill,
+    sp_authority_discovery::app::Public as AuthorityDiscoveryPublic,
     sp_consensus_aura::ed25519::app_ed25519::Public as AuraPublic,
 };
 use crate::utils::{map_payee, map_supported_proxy};
@@ -19,7 +20,7 @@ use suno_config::CustomConfig;
 use suno_error::{Error, ResultExt};
 use suno_primitives::{
     proxy::SupportedProxy,
-    session::{AuraKey, Keys, Proof},
+    session::{CollatorSessionKeys, Keys, Proof},
     staking::Payee,
     tx::Bytes,
 };
@@ -104,13 +105,16 @@ pub fn staking_rc_client_purge_keys() -> RuntimeCall {
     })
 }
 
-pub fn session_set_keys(aura_key: AuraKey, proof: Proof) -> RuntimeCall {
-    RuntimeCall::Session(SessionCall::set_keys {
+pub fn session_set_keys(keys: CollatorSessionKeys, proof: Proof) -> Result<RuntimeCall, Error> {
+    let (aura, authority_discovery) = keys.aura_and_authority_discovery().boxed()?;
+
+    Ok(RuntimeCall::Session(SessionCall::set_keys {
         keys: SessionKeys {
-            aura: AuraPublic(aura_key.into_bytes()),
+            aura: AuraPublic(aura),
+            authority_discovery: AuthorityDiscoveryPublic(authority_discovery),
         },
         proof: proof.into_bytes(),
-    })
+    }))
 }
 
 pub fn session_purge_keys() -> RuntimeCall {

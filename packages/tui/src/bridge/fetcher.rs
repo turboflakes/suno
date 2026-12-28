@@ -759,7 +759,10 @@ impl RuntimeFetcher for Runtime {
             Runtime::CollectivesWestend => {
                 suno_collectives_westend::fetch_and_validate_proxy_account(api, stash, proxy).await
             }
-            // NOTE: The Bulletin chains (bulletin-polkadot,bulletin-paseo) have no Proxy pallet available on-chain
+            Runtime::BulletinPolkadot => {
+                suno_bulletin_polkadot::fetch_and_validate_proxy_account(api, stash, proxy).await
+            }
+            // NOTE: Bulletin Paseo has no Proxy pallet available on-chain
             // if that changes in the future apply the same changes here
             _ => Err(Error::UnsupportedRuntime(*self)),
         }
@@ -856,6 +859,7 @@ impl RuntimeFetcher for Runtime {
                     let proxy_key = ProxyKey::new(runtime, data.value.proxy_type);
                     (proxy_key.is_collator_valid()
                         || proxy_key.is_non_transfer_valid()
+                        || proxy_key.is_session_keys_valid()
                         || !proxy_key.is_valid())
                     .then(|| Response::CollatorSupportedProxy(data))
                 }

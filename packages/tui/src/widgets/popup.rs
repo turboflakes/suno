@@ -21,7 +21,7 @@ use suno_primitives::{
     call::{Call, CallContext},
     entry::{Command, Entry, ToDescription, ToMethod},
     proxy::ProxyState,
-    session::{AuraKey, Keys, Proof},
+    session::{CollatorSessionKeys, Keys, Proof},
     staking::Payee,
     AccountDisplay, Chain, Collator, NodeHost, Nominator, Validator,
 };
@@ -264,15 +264,18 @@ impl Popup {
                 payee: Payee::default(),
                 max: Some(ctx.validator.free_balance_extended(4)),
             };
-            if p.proxy_type().can_call(&bond) && ctx.validator.is_unknown() {
-                self.push_instruction(bond);
+            if p.can_call(&bond) && ctx.validator.is_unknown() {
+                self.options.push(Entry::new(Command::Instruction {
+                    call: bond,
+                    bytes: None,
+                }));
             }
 
             let bond_extra = Call::BondExtra {
                 amount: 0,
                 max: Some(ctx.validator.free_balance_extended(4)),
             };
-            if p.proxy_type().can_call(&bond_extra)
+            if p.can_call(&bond_extra)
                 && ctx.validator.is_active_or_waiting()
                 && ctx.validator.free_balance() > 0
             {
@@ -283,7 +286,7 @@ impl Popup {
                 amount: 0,
                 max: Some(ctx.validator.bounded_extended(4)),
             };
-            if p.proxy_type().can_call(&unbond)
+            if p.can_call(&unbond)
                 && ctx.validator.is_active_or_waiting()
                 && ctx.validator.bounded() > 0
             {
@@ -294,7 +297,7 @@ impl Popup {
                 amount: 0,
                 max: Some(ctx.validator.unlocking_extended(ctx.era, 4)),
             };
-            if p.proxy_type().can_call(&rebond)
+            if p.can_call(&rebond)
                 && ctx.validator.is_active_or_waiting()
                 && ctx.validator.unlocking(ctx.era) > 0
             {
@@ -304,7 +307,7 @@ impl Popup {
             let withdraw = Call::WithdrawUnbonded {
                 max: Some(ctx.validator.unlocked_extended(ctx.era, 4)),
             };
-            if p.proxy_type().can_call(&withdraw)
+            if p.can_call(&withdraw)
                 && ctx.validator.is_active_or_waiting()
                 && ctx.validator.unlocked(ctx.era) > 0
             {
@@ -314,33 +317,45 @@ impl Popup {
             let set_payee = Call::SetPayee {
                 payee: Payee::default(),
             };
-            if p.proxy_type().can_call(&set_payee) && ctx.validator.is_active_or_waiting() {
-                self.push_instruction(set_payee);
+            if p.can_call(&set_payee) && ctx.validator.is_active_or_waiting() {
+                self.options.push(Entry::new(Command::Instruction {
+                    call: set_payee,
+                    bytes: None,
+                }));
             }
 
             let validate = Call::Validate {
                 commission: Perbill::from_percent(0),
                 blocked: false,
             };
-            if p.proxy_type().can_call(&validate) {
-                self.push_instruction(validate);
+            if p.can_call(&validate) {
+                self.options.push(Entry::new(Command::Instruction {
+                    call: validate,
+                    bytes: None,
+                }));
             }
 
             let chill = Call::Chill;
-            if p.proxy_type().can_call(&chill) && ctx.validator.is_active_or_waiting() {
-                self.push_instruction(chill);
+            if p.can_call(&chill) && ctx.validator.is_active_or_waiting() {
+                self.options.push(Entry::new(Command::Instruction {
+                    call: chill,
+                    bytes: None,
+                }));
             }
 
             let set_keys = Call::SetKeys {
                 keys: Keys::default(),
                 proof: Proof::default(),
             };
-            if p.proxy_type().can_call(&set_keys) {
-                self.push_instruction(set_keys);
+            if p.can_call(&set_keys) {
+                self.options.push(Entry::new(Command::Instruction {
+                    call: set_keys,
+                    bytes: None,
+                }));
             }
 
             let purge_keys = Call::PurgeKeys;
-            if p.proxy_type().can_call(&purge_keys)
+            if p.can_call(&purge_keys)
                 && ctx.validator.is_active_or_waiting()
                 && ctx.validator.has_keys()
             {
@@ -381,17 +396,19 @@ impl Popup {
 
         ctx.collator.proxies.iter().for_each(|p| {
             let register_as_candidate = Call::RegisterAsCandidate;
-            if p.proxy_type().can_call(&register_as_candidate)
-                && ctx.collator.is_exiting_or_unknown()
-            {
-                self.push_instruction(register_as_candidate);
+            if p.can_call(&register_as_candidate) && ctx.collator.is_exiting_or_unknown() {
+                self.options.push(Entry::new(Command::Instruction {
+                    call: register_as_candidate,
+                    bytes: None,
+                }));
             }
 
             let leave_intent = Call::LeaveIntent;
-            if p.proxy_type().can_call(&leave_intent)
-                && ctx.collator.is_permissionless_or_candidate()
-            {
-                self.push_instruction(leave_intent);
+            if p.can_call(&leave_intent) && ctx.collator.is_permissionless_or_candidate() {
+                self.options.push(Entry::new(Command::Instruction {
+                    call: leave_intent,
+                    bytes: None,
+                }));
             }
 
             let update_bond = Call::UpdateBond {
@@ -399,31 +416,41 @@ impl Popup {
                 current_deposit: Some(ctx.collator.deposit_extended(4)),
                 max: Some(ctx.collator.free_balance_extended(4)),
             };
-            if p.proxy_type().can_call(&update_bond)
-                && ctx.collator.is_permissionless_or_candidate()
-            {
-                self.push_instruction(update_bond);
+            if p.can_call(&update_bond) && ctx.collator.is_permissionless_or_candidate() {
+                self.options.push(Entry::new(Command::Instruction {
+                    call: update_bond,
+                    bytes: None,
+                }));
             }
 
             let take_candidate_slot = Call::TakeCandidateSlot {
                 deposit: 0,
                 target: ctx.collator.stash(),
             };
-            if p.proxy_type().can_call(&take_candidate_slot) && !ctx.collator.is_invulnerable() {
-                self.push_instruction(take_candidate_slot);
+            if p.can_call(&take_candidate_slot) && !ctx.collator.is_invulnerable() {
+                self.options.push(Entry::new(Command::Instruction {
+                    call: take_candidate_slot,
+                    bytes: None,
+                }));
             }
 
             let set_session_keys = Call::SetSessionKeys {
-                aura_key: AuraKey::default(),
+                keys: CollatorSessionKeys::default(),
                 proof: Proof::default(),
             };
-            if p.proxy_type().can_call(&set_session_keys) {
-                self.push_instruction(set_session_keys);
+            if p.can_call(&set_session_keys) {
+                self.options.push(Entry::new(Command::Instruction {
+                    call: set_session_keys,
+                    bytes: None,
+                }));
             }
 
             let purge_session_keys = Call::PurgeSessionKeys;
-            if p.proxy_type().can_call(&purge_session_keys) && ctx.collator.has_keys() {
-                self.push_instruction(purge_session_keys);
+            if p.can_call(&purge_session_keys) && ctx.collator.has_keys() {
+                self.options.push(Entry::new(Command::Instruction {
+                    call: purge_session_keys,
+                    bytes: None,
+                }));
             }
         });
 
@@ -462,7 +489,7 @@ impl Popup {
                 payee: Payee::default(),
                 max: Some(nominator.free_balance_extended(4)),
             };
-            if p.proxy_type().can_call(&bond) && !nominator.is_bonded() {
+            if p.can_call(&bond) && !nominator.is_bonded() {
                 self.push_instruction(bond);
             }
 
@@ -470,10 +497,7 @@ impl Popup {
                 amount: 0,
                 max: Some(nominator.free_balance_extended(4)),
             };
-            if p.proxy_type().can_call(&bond_extra)
-                && nominator.is_bonded()
-                && nominator.free_balance() > 0
-            {
+            if p.can_call(&bond_extra) && nominator.is_bonded() && nominator.free_balance() > 0 {
                 self.push_instruction(bond_extra);
             }
 
@@ -481,7 +505,7 @@ impl Popup {
                 amount: 0,
                 max: Some(nominator.bounded_extended(4)),
             };
-            if p.proxy_type().can_call(&unbond) && nominator.bounded() > 0 {
+            if p.can_call(&unbond) && nominator.bounded() > 0 {
                 self.push_instruction(unbond);
             }
 
@@ -489,26 +513,26 @@ impl Popup {
                 amount: 0,
                 max: Some(nominator.unlocking_extended(ctx.era, 4)),
             };
-            if p.proxy_type().can_call(&rebond) && nominator.unlocking(ctx.era) > 0 {
+            if p.can_call(&rebond) && nominator.unlocking(ctx.era) > 0 {
                 self.push_instruction(rebond);
             }
 
             let withdraw = Call::WithdrawUnbonded {
                 max: Some(nominator.unlocked_extended(ctx.era, 4)),
             };
-            if p.proxy_type().can_call(&withdraw) && nominator.unlocked(ctx.era) > 0 {
+            if p.can_call(&withdraw) && nominator.unlocked(ctx.era) > 0 {
                 self.push_instruction(withdraw);
             }
 
             let set_payee = Call::SetPayee {
                 payee: Payee::default(),
             };
-            if p.proxy_type().can_call(&set_payee) && nominator.is_bonded() {
+            if p.can_call(&set_payee) && nominator.is_bonded() {
                 self.push_instruction(set_payee);
             }
 
             let chill = Call::Chill;
-            if p.proxy_type().can_call(&chill) && nominator.is_nominating() {
+            if p.can_call(&chill) && nominator.is_nominating() {
                 self.push_instruction(chill);
             }
         });

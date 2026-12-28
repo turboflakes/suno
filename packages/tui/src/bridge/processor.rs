@@ -63,6 +63,7 @@ impl RuntimeProcessor for Runtime {
             Runtime::PeoplePolkadot => suno_people_polkadot::process_transaction_events(events),
             Runtime::PeoplePaseo => suno_people_paseo::process_transaction_events(events),
             Runtime::PeopleWestend => suno_people_westend::process_transaction_events(events),
+            Runtime::BulletinPolkadot => suno_bulletin_polkadot::process_transaction_events(events),
             _ => Err(Error::UnsupportedRuntime(*self)),
         }
     }
@@ -183,6 +184,9 @@ impl RuntimeProcessor for Runtime {
             }
             Runtime::PeopleWestend => {
                 suno_people_westend::process_block_extrinsics(api, extrinsics).await
+            }
+            Runtime::BulletinPolkadot => {
+                suno_bulletin_polkadot::process_block_extrinsics(api, extrinsics).await
             }
             _ => Ok(vec![]),
         }

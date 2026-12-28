@@ -17,9 +17,11 @@ pub enum SupportedProxy {
     None,
     /// Staking proxy must be configured on Asset Hub and is limited to call extrinsics for
     /// staking operations on Asset Hub
+    /// On some system chains it can also change session keys, see `ProxyKey::is_session_keys_valid`.
     Staking,
     /// StakingOperator proxy must be configured on Asset Hub and is limited to a strict subset of
     /// the Staking proxy.
+    /// On some system chains it can also change session keys, see `ProxyKey::is_session_keys_valid`.
     StakingOperator,
     /// Collator proxy must be configured on the system chains where restricted colator operations
     /// are desired, such as `register_as_candidate`, `leave_intent`, `update_bond` or `take_candidate_slot`
@@ -40,7 +42,8 @@ impl SupportedProxy {
         }
     }
 
-    pub fn can_call(&self, call: &Call) -> bool {
+    /// What the proxy type can call on any chain, `ProxyKey::can_call` adds what its chain allows.
+    fn can_call(&self, call: &Call) -> bool {
         match (self, call) {
             // NOTE: Staking proxy is limited to staking operations on Asset Hub
             (Self::Staking, Call::Bond { .. }) => true,
@@ -151,6 +154,34 @@ impl ProxyKey {
 
     pub fn is_collator_valid(&self) -> bool {
         self.runtime.is_para_chain() && self.proxy_type == SupportedProxy::Collator
+    }
+
+    /// Whether it is a Staking or StakingOperator proxy that can change the session keys of
+    /// its system chain, which not every chain allows.
+    pub fn is_session_keys_valid(&self) -> bool {
+        matches!(
+            (self.runtime, self.proxy_type),
+            (
+                SupportedRuntime::AssetHubPolkadot
+                    | SupportedRuntime::AssetHubWestend
+                    | SupportedRuntime::PeoplePolkadot
+                    | SupportedRuntime::BulletinPolkadot,
+                SupportedProxy::Staking | SupportedProxy::StakingOperator
+            ) | (
+                SupportedRuntime::AssetHubKusama | SupportedRuntime::AssetHubPaseo,
+                SupportedProxy::Staking
+            ) | (
+                SupportedRuntime::PeopleWestend,
+                SupportedProxy::StakingOperator
+            )
+        )
+    }
+
+    /// Whether the proxy can make the `call` on its chain.
+    pub fn can_call(&self, call: &Call) -> bool {
+        let is_session_keys_call =
+            matches!(call, Call::SetSessionKeys { .. } | Call::PurgeSessionKeys);
+        self.proxy_type.can_call(call) || (is_session_keys_call && self.is_session_keys_valid())
     }
 }
 
@@ -362,9 +393,7 @@ pub fn select_proxy(
     for signer in &signers {
         let proxy_account: AccountBytes = *signer.as_ref();
         let proxy = proxies.iter().find(|p| {
-            p.runtime == runtime
-                && p.proxy_account == Some(proxy_account)
-                && p.proxy_type.can_call(call)
+            p.runtime == runtime && p.proxy_account == Some(proxy_account) && p.can_call(call)
         });
         if let Some(proxy) = proxy {
             return Some((*signer, proxy.proxy_type));
@@ -391,6 +420,39 @@ mod tests {
 
     fn key(runtime: SupportedRuntime, proxy_type: SupportedProxy, account: [u8; 32]) -> ProxyKey {
         ProxyKey::new(runtime, proxy_type).with_proxy_account(Some(account))
+    }
+
+    #[test]
+    fn session_keys_take_the_staking_proxies_the_chain_allows() {
+        let can = |runtime, proxy_type| {
+            key(runtime, proxy_type, [1; 32]).can_call(&Call::PurgeSessionKeys)
+        };
+
+        for (runtime, staking, staking_operator) in [
+            (SupportedRuntime::AssetHubPolkadot, true, true),
+            (SupportedRuntime::AssetHubKusama, true, false),
+            (SupportedRuntime::AssetHubPaseo, true, false),
+            (SupportedRuntime::AssetHubWestend, true, true),
+            (SupportedRuntime::PeoplePolkadot, true, true),
+            (SupportedRuntime::PeopleKusama, false, false),
+            (SupportedRuntime::PeopleWestend, false, true),
+            (SupportedRuntime::BulletinPolkadot, true, true),
+            (SupportedRuntime::CoretimePolkadot, false, false),
+        ] {
+            assert_eq!(can(runtime, SupportedProxy::Staking), staking, "{runtime}");
+            assert_eq!(
+                can(runtime, SupportedProxy::StakingOperator),
+                staking_operator,
+                "{runtime}"
+            );
+        }
+        // Only the session keys, the collator selection stays with its own proxy
+        let bulletin = key(
+            SupportedRuntime::BulletinPolkadot,
+            SupportedProxy::Staking,
+            [1; 32],
+        );
+        assert!(!bulletin.can_call(&Call::LeaveIntent));
     }
 
     #[test]
