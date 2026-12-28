@@ -137,6 +137,23 @@ impl ProxyKey {
     pub fn is_collator_valid(&self) -> bool {
         self.runtime.is_para_chain() && self.proxy_type == SupportedProxy::Collator
     }
+
+    /// Bulletin Polkadot has no NonTransfer proxy, its session keys are changed with a
+    /// Staking or StakingOperator one.
+    pub fn is_session_keys_valid(&self) -> bool {
+        self.runtime == SupportedRuntime::BulletinPolkadot
+            && matches!(
+                self.proxy_type,
+                SupportedProxy::Staking | SupportedProxy::StakingOperator
+            )
+    }
+
+    /// Whether the proxy can make the `call` on its chain.
+    pub fn can_call(&self, call: &Call) -> bool {
+        let is_session_keys_call =
+            matches!(call, Call::SetSessionKeys { .. } | Call::PurgeSessionKeys);
+        self.proxy_type.can_call(call) || (is_session_keys_call && self.is_session_keys_valid())
+    }
 }
 
 impl std::fmt::Display for ProxyKey {
@@ -301,9 +318,7 @@ pub fn select_proxy(
     for signer in &signers {
         let proxy_account: AccountBytes = *signer.as_ref();
         let proxy = proxies.iter().find(|p| {
-            p.runtime == runtime
-                && p.proxy_account == Some(proxy_account)
-                && p.proxy_type.can_call(call)
+            p.runtime == runtime && p.proxy_account == Some(proxy_account) && p.can_call(call)
         });
         if let Some(proxy) = proxy {
             return Some((*signer, proxy.proxy_type));
@@ -330,6 +345,18 @@ mod tests {
 
     fn key(runtime: SupportedRuntime, proxy_type: SupportedProxy, account: [u8; 32]) -> ProxyKey {
         ProxyKey::new(runtime, proxy_type).with_proxy_account(Some(account))
+    }
+
+    #[test]
+    fn session_keys_on_bulletin_polkadot_take_a_staking_proxy() {
+        let call = Call::PurgeSessionKeys;
+        for proxy_type in [SupportedProxy::Staking, SupportedProxy::StakingOperator] {
+            let bulletin = key(SupportedRuntime::BulletinPolkadot, proxy_type, [1; 32]);
+            assert!(bulletin.can_call(&call));
+            assert!(!bulletin.can_call(&Call::LeaveIntent));
+            let asset_hub = key(SupportedRuntime::AssetHubPolkadot, proxy_type, [1; 32]);
+            assert!(!asset_hub.can_call(&call));
+        }
     }
 
     #[test]

@@ -441,7 +441,7 @@ impl Popup {
                 keys: CollatorSessionKeys::default(),
                 proof: Proof::default(),
             };
-            if p.proxy_type().can_call(&set_session_keys) {
+            if p.can_call(&set_session_keys) {
                 self.options.push(Entry::new(Command::Instruction {
                     call: set_session_keys,
                     bytes: None,
@@ -449,7 +449,7 @@ impl Popup {
             }
 
             let purge_session_keys = Call::PurgeSessionKeys;
-            if p.proxy_type().can_call(&purge_session_keys) && ctx.collator.has_keys() {
+            if p.can_call(&purge_session_keys) && ctx.collator.has_keys() {
                 self.options.push(Entry::new(Command::Instruction {
                     call: purge_session_keys,
                     bytes: None,

@@ -342,9 +342,9 @@ impl Collator {
     }
 
     pub fn is_proxy_valid(&self) -> bool {
-        self.proxies
-            .iter()
-            .any(|p| p.is_non_transfer_valid() || p.is_collator_valid())
+        self.proxies.iter().any(|p| {
+            p.is_non_transfer_valid() || p.is_collator_valid() || p.is_session_keys_valid()
+        })
     }
 
     pub fn has_proxies(&self) -> bool {

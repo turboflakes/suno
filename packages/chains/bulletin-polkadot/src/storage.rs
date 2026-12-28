@@ -1,13 +1,16 @@
 use super::node_runtime;
 use node_runtime::runtime_types::{
+    bounded_collections::bounded_vec::BoundedVec, bulletin_polkadot_runtime::ProxyType,
     bulletin_polkadot_runtime::SessionKeys, frame_system::AccountInfo,
-    pallet_balances::types::AccountData,
+    pallet_balances::types::AccountData, pallet_proxy::ProxyDefinition,
 };
 use std::collections::HashMap;
 use subxt::{utils::AccountId32, OnlineClientAtBlock};
 use suno_config::CustomConfig;
 use suno_error::{Error, ResultExt};
-use suno_primitives::{balance::Balance, session::CollatorSessionKeys, AccountKey, Response};
+use suno_primitives::{
+    balance::Balance, proxy::SupportedProxy, session::CollatorSessionKeys, AccountKey, Response,
+};
 
 /// Fetch balance for a given stash at the specified block hash
 pub async fn fetch_balance(
@@ -26,6 +29,68 @@ pub async fn fetch_balance(
             account_info.data.reserved,
         ),
     ))
+}
+
+/// Fetch and validate a proxy account for a given stash at the specified block hash
+pub async fn fetch_and_validate_proxy_account(
+    api: &OnlineClientAtBlock<CustomConfig>,
+    stash: &AccountId32,
+    proxy: &AccountId32,
+) -> Result<Vec<Response>, Error> {
+    let mut responses: Vec<Response> = Vec::new();
+    let account_bytes = *stash.as_ref();
+
+    let (BoundedVec(proxies), _) = fetch_account_proxies(api, stash).await?;
+
+    for def in proxies {
+        if def.delegate == *proxy && def.proxy_type == ProxyType::Staking {
+            responses.push(Response::supported_proxy(
+                account_bytes,
+                SupportedProxy::Staking,
+            ));
+        }
+        if def.delegate == *proxy && def.proxy_type == ProxyType::StakingOperator {
+            responses.push(Response::supported_proxy(
+                account_bytes,
+                SupportedProxy::StakingOperator,
+            ));
+        }
+    }
+
+    if responses.is_empty() {
+        responses.push(Response::supported_proxy(
+            account_bytes,
+            SupportedProxy::None,
+        ));
+    }
+
+    Ok(responses)
+}
+
+/// Fetch proxies for a given account at the specified block hash
+async fn fetch_account_proxies(
+    api: &OnlineClientAtBlock<CustomConfig>,
+    stash: &AccountId32,
+) -> Result<
+    (
+        BoundedVec<ProxyDefinition<AccountId32, ProxyType, u32>>,
+        u128,
+    ),
+    Error,
+> {
+    let addr = node_runtime::storage().proxy().proxies();
+
+    let value = api
+        .storage()
+        .entry(addr)
+        .boxed()?
+        .fetch((*stash,))
+        .await
+        .boxed()?
+        .decode()
+        .boxed()?;
+
+    Ok(value)
 }
 
 /// Fetch balance for a given account at the specified block hash
@@ -217,7 +282,10 @@ pub async fn fetch_collators_queued_keys(
             *found = true;
             responses.push(Response::collator_queued_keys(
                 bytes,
-                Some(CollatorSessionKeys::new(session_keys.aura.0, None)),
+                Some(CollatorSessionKeys::new(
+                    session_keys.aura.0,
+                    Some(session_keys.authority_discovery.0),
+                )),
             ));
         }
     }
@@ -241,7 +309,10 @@ pub async fn fetch_collator_next_keys(
     if let Some(session_keys) = fetch_session_next_keys(api, stash).await? {
         return Ok(Response::collator_next_keys(
             account_bytes,
-            Some(CollatorSessionKeys::new(session_keys.aura.0, None)),
+            Some(CollatorSessionKeys::new(
+                session_keys.aura.0,
+                Some(session_keys.authority_discovery.0),
+            )),
         ));
     }
 

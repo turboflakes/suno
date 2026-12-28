@@ -742,6 +742,17 @@ impl RuntimeCaller for Runtime {
                 }
                 _ => Err(Error::UnsupportedCall(call.to_string())),
             },
+            Runtime::BulletinPolkadot => match call {
+                Call::SetSessionKeys { keys, proof } => {
+                    let rc = suno_bulletin_polkadot::extrinsics::session_set_keys(keys, proof)?;
+                    suno_bulletin_polkadot::wrap_call_into_proxy(api, rc, stash, supported_proxy)
+                }
+                Call::PurgeSessionKeys => {
+                    let rc = suno_bulletin_polkadot::extrinsics::session_purge_keys();
+                    suno_bulletin_polkadot::wrap_call_into_proxy(api, rc, stash, supported_proxy)
+                }
+                _ => Err(Error::UnsupportedCall(call.to_string())),
+            },
             _ => Err(Error::UnsupportedRuntime(*self)),
         }
     }
