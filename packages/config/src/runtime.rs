@@ -470,6 +470,7 @@ impl SupportedRuntime {
             | Self::PeopleWestend => 3000,
             Self::PeopleKusama
             | Self::CollectivesWestend
+            | Self::CoretimeWestend
             | Self::BulletinPolkadot
             | Self::BulletinPaseo => 1000,
             Self::BridgeHubPolkadot
@@ -496,6 +497,7 @@ impl SupportedRuntime {
             | Self::BridgeHubKusama
             | Self::CoretimePolkadot
             | Self::CoretimeKusama
+            | Self::CoretimeWestend
             | Self::CollectivesPolkadot
             | Self::CollectivesWestend => 6 * 300,
             Self::AssetHubPolkadot
@@ -827,6 +829,30 @@ mod tests {
             assert!(asset_hub.is_asset_hub());
             assert!(asset_hub.is_para_chain());
             assert!(!asset_hub.is_relay_chain());
+        }
+    }
+
+    fn supported_chains() -> Vec<SupportedRuntime> {
+        RELAY_CHAINS
+            .into_iter()
+            .flat_map(|relay| std::iter::once(relay).chain(relay.default_system_chains()))
+            .collect()
+    }
+
+    #[test]
+    fn every_chain_launched_is_supported_by_the_runtime_functions() {
+        // These functions panic on a chain they don't know
+        for chain in supported_chains() {
+            assert!(!chain.chain_specs().is_empty(), "{chain}");
+            let _ = chain.chain_genesis_hash();
+            let _ = chain.chain_state_root_hash();
+            let _ = chain.account_format();
+            assert!(!chain.token_symbol().is_empty(), "{chain}");
+            let _ = chain.token_decimals();
+            if chain.is_para_chain() {
+                assert!(chain.duration_bn() > 0, "{chain}");
+                assert!(chain.block_processing_velocity() > 0, "{chain}");
+            }
         }
     }
 
