@@ -14,7 +14,7 @@ use crate::{
     },
     storage::{
         fetch_active_era_info, fetch_balance, fetch_candidacy_bond, fetch_era_data,
-        map_payee_from_reward_destination,
+        fetch_nominations, map_payee_from_reward_destination,
     },
 };
 use sp_arithmetic::Perbill;
@@ -69,6 +69,8 @@ pub async fn process_runtime_events(
             let prefs = ValidatorPrefs::new(Perbill::zero(), false);
             let response = Response::validator_prefs_next(account_bytes, Some(prefs));
             processed_events.push(response);
+            let response = Response::nominations(account_bytes, None);
+            processed_events.push(response);
         } else if let Some(ev) = event.decode_fields_as::<ValidatorPrefsSet>() {
             let ev = ev.boxed()?;
             let account_bytes = *(ev.stash).as_ref();
@@ -97,7 +99,10 @@ pub async fn process_block_extrinsics(
         let ext = ext.boxed()?;
         if let MultiAddress::Id(stash) = ext.real {
             let call = ext.call;
-            if let RuntimeCall::Staking(StakingCall::set_payee { payee }) = call.as_ref() {
+            if let RuntimeCall::Staking(StakingCall::nominate { .. }) = call.as_ref() {
+                let res = fetch_nominations(api, &stash).await?;
+                processed_extrinsics.push(res);
+            } else if let RuntimeCall::Staking(StakingCall::set_payee { payee }) = call.as_ref() {
                 let payee = map_payee_from_reward_destination(payee.clone());
                 let account_bytes = *stash.as_ref();
                 let res = Response::validator_payee(account_bytes, payee);

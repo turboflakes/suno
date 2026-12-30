@@ -19,12 +19,12 @@ use subxt::{ext::futures::StreamExt, utils::AccountId32, OnlineClientAtBlock};
 use suno_config::CustomConfig;
 use suno_error::{Error, ResultExt};
 use suno_primitives::{
+    account::get_account_bytes_from_storage_key,
     balance::Balance,
-    node_account::get_account_bytes_from_storage_key,
     proxy::SupportedProxy,
     session::CollatorSessionKeys,
     staking,
-    staking::{Chunk, Payee},
+    staking::{Chunk, Nominations as NominationsInfo, Payee},
     AccountKey, Response,
 };
 
@@ -109,6 +109,28 @@ pub async fn fetch_validator_prefs(
     }
 
     Ok(Response::validator_prefs(account_bytes, None))
+}
+
+/// Fetch the validators nominated by a stash
+pub async fn fetch_nominations(
+    api: &OnlineClientAtBlock<CustomConfig>,
+    stash: &AccountId32,
+) -> Result<Response, Error> {
+    let account_bytes = *stash.as_ref();
+    let nominations = fetch_nominators(api, stash)
+        .await?
+        .map(|nominations| NominationsInfo {
+            targets: nominations
+                .targets
+                .0
+                .iter()
+                .map(|target| *target.as_ref())
+                .collect(),
+            submitted_in: nominations.submitted_in,
+            suppressed: nominations.suppressed,
+        });
+
+    Ok(Response::nominations(account_bytes, nominations))
 }
 
 /// Fetch validator next prefs
@@ -285,10 +307,14 @@ pub async fn fetch_all_validators(
 ) -> Result<Response, Error> {
     let addr = node_runtime::storage().staking().validators();
 
-    let mut validators = Vec::<[u8; 32]>::new();
+    let mut validators = Vec::<([u8; 32], staking::ValidatorPrefs)>::new();
     let mut iter = api.storage().entry(addr).boxed()?.iter(()).await.boxed()?;
     while let Some(Ok(storage_kv)) = iter.next().await {
-        validators.push(get_account_bytes_from_storage_key(storage_kv.key_bytes()));
+        let data = storage_kv.value().decode().boxed()?;
+        let prefs =
+            staking::ValidatorPrefs::new(Perbill::from_parts(data.commission.0), data.blocked);
+        let account_bytes = get_account_bytes_from_storage_key(storage_kv.key_bytes());
+        validators.push((account_bytes, prefs));
     }
 
     Ok(Response::all_validators(validators))
@@ -788,21 +814,23 @@ async fn fetch_eras_stakers_overview(
     Ok(value)
 }
 
-/// Fetch nominators at the specified block hash
-async fn _fetch_nominators(
+/// Fetch the nominations of a stash at the specified block hash,
+/// none if the stash is not a nominator
+async fn fetch_nominators(
     api: &OnlineClientAtBlock<CustomConfig>,
     stash: &AccountId32,
-) -> Result<Nominations, Error> {
+) -> Result<Option<Nominations>, Error> {
     let addr = node_runtime::storage().staking().nominators();
 
     let value = api
         .storage()
         .entry(addr)
         .boxed()?
-        .fetch((*stash,))
+        .try_fetch((*stash,))
         .await
         .boxed()?
-        .decode()
+        .map(|entry| entry.decode())
+        .transpose()
         .boxed()?;
 
     Ok(value)

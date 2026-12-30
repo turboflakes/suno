@@ -49,6 +49,12 @@ pub fn staking_chill() -> RuntimeCall {
     RuntimeCall::Staking(StakingCall::chill {})
 }
 
+pub fn staking_nominate(targets: Vec<AccountId32>) -> RuntimeCall {
+    RuntimeCall::Staking(StakingCall::nominate {
+        targets: targets.into_iter().map(Into::into).collect(),
+    })
+}
+
 pub fn staking_bond(value: u128, payee: Payee) -> RuntimeCall {
     RuntimeCall::Staking(StakingCall::bond {
         value,

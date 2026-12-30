@@ -71,7 +71,6 @@ reqwest = { version = "0.12", features = ["json"] }
 rxing = "0.5"
 scale-encode = "0.10.1"
 scale-info = "2.11.6"
-secrecy = "0.8"
 self-replace = "1.5.0"
 semver = "1.0.28"
 serde = { version = "1.0", features = ["derive"] }
@@ -83,9 +82,9 @@ sp-arithmetic = "28.0.1"
 sp-core = "43.0.0"
 sp-crypto-hashing = "0.1"
 strum = { version = "0.26.3", features = ["derive"] }
-subxt = { git = "https://github.com/turboflakes/subxt", rev = "2593159", features = ["reconnecting-rpc-client", "light-client", "unstable-light-client", "jsonrpsee"] }
-subxt-signer = { git = "https://github.com/turboflakes/subxt", rev = "2593159", features = ["polkadot-js-compat"] }
-subxt-rpcs = { git = "https://github.com/turboflakes/subxt", rev = "2593159" }
+subxt = { git = "https://github.com/turboflakes/subxt", rev = "1419436", features = ["reconnecting-rpc-client", "light-client", "unstable-light-client", "jsonrpsee"] }
+subxt-signer = { git = "https://github.com/turboflakes/subxt", rev = "1419436", features = ["polkadot-js-compat"] }
+subxt-rpcs = { git = "https://github.com/turboflakes/subxt", rev = "1419436" }
 tar = "0.4"
 tempfile = "3.2"
 time = { version = "0.3", features = ["formatting", "macros"] }
