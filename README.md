@@ -181,7 +181,7 @@ Options:
 
 ### Polkadot Vault, Chain Specs and Metadata upload
 
-Since `suno v0.6.0`, full compatibility is provided with Polkadot Vault, allowing you to keep your Proxy Staking key offline at all times. Transactions are signed in an air-gapped environment using QR codes.
+Full compatibility is provided with Polkadot Vault, allowing you to keep your Proxy accounts offline at all times. Transactions are signed in an air-gapped environment using QR codes.
 
 **suno** also provides the required Chain Specs and Metadata for each supported chain, allowing you to keep the networks in Polkadot Vault up to date. It is recommended to use a dedicated key that is not used for transactions to sign these updates. Note that using unsigned updates is strongly discouraged.
 
@@ -300,7 +300,9 @@ logs:
 ```
 
 ### Signer Account (Proxy-Only)
-To operate and execute extrinsics onchain, a proxy account must be set-up for the accounts listed in the configuration file. On Asset Hub, a proxy of type `Staking` (short form as visualized in the tool `[S]`), `StakingOperator` `[SO]` or `NonTransfer` is required for validators and nominators. For collators, a `Collator` proxy (candidacy and bond calls) or `NonTransfer` (also session keys) is required on the respective system chain.
+To operate and execute extrinsics onchain, a proxy account must be set-up for the accounts listed in the configuration file. On Asset Hub, a proxy of type `Staking` (short form as visualized in the tool `[S]`), `StakingOperator` `[SO]` or `NonTransfer` is required for validators and nominators. For collators, a `Collator` proxy (candidacy and bond calls) or `NonTransfer` (also session keys) is required on the respective system chain. 
+
+For validators that also collate (Metanodes), a `Staking` or `StakingOperator` proxy can also set or purge the session keys on the system chains that allow it, see ² below.
 
 ### Commands supported per Proxy Type
   NOTE: Each `suno` command is intrinsically dependant on its availability within the runtime
