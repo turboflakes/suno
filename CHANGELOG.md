@@ -6,8 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
-- Add collator monitoring support see PR [#66](https://github.com/turboflakes/suno/pull/66)
-- Add builtin theme `Tokyo Night`, `Polkadot Dark`, `Polkadot Light`, `Kusama`
+- Add collators view section and support on all system chains see PR [#66](https://github.com/turboflakes/suno/pull/66)
+- Add `collator` and `non_transfer` proxy types see PR [#70](https://github.com/turboflakes/suno/pull/70)
+- Add window tabs and copyable log entries see PR [#71](https://github.com/turboflakes/suno/pull/71)
+- Add dynamic navigation, commands (`/add_validator`, `/add_collator`, `/add_nominator`, `/add_proxy_account` and `/remove_*`), inline validators/collators filter, clipboard copy/paste and keybinding chords (`ctrl+x`) see PR [#72](https://github.com/turboflakes/suno/pull/72)
+- Add features that can be toggled from the TUI and saved in the prefs file, with pinned validators/collators (`space`) and `show_all_validators` see PR [#72](https://github.com/turboflakes/suno/pull/72)
+- Add multiple proxy accounts per chain (`signers`), saved in the prefs file see PR [#72](https://github.com/turboflakes/suno/pull/72)
+- Add builtin themes `Tokyo Night`, `Polkadot Dark`, `Polkadot Light`, `Kusama` see PR [#73](https://github.com/turboflakes/suno/pull/73)
+- Add nominators view section with validator candidates, target drafts, and the `/nominate` command see PR [#74](https://github.com/turboflakes/suno/pull/74)
+- Add authority discovery key to the collator session keys, and staking proxy support to set/purge session keys on People and Bulletin Polkadot see PR [#88](https://github.com/turboflakes/suno/pull/88)
+- Add optional lightclient database feature
+- Fix status of all validators not being fetched
+- Update subxt to 0.51.1 with smoldot v9.0.0 and smoldot-light v7.0.0
+- Update CI to refresh metadata and chain-specs artifacts from all supported chains
 
 ## [0.9.0] - 2026-09-26
 - Add dynamic theme switching with `ctrl+t` see PR [#64](https://github.com/turboflakes/suno/pull/64)
@@ -26,7 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - westend/1025000
 - asset-hub-westend/1025000
 - people-westend/1025000
-- 
+
 ## [0.7.0] - 2026-09-02
 - Update chain-specs
 - Update metadata polkadot/2004000
@@ -66,7 +77,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Update metadata asset-hub-westend/1024001
 - Update metadata people-westend/1024001
 
-
 ## [0.4.1] - 2026-06-02
 - Review `has_keys` and `has_queued_keys` descriptions and only show next keys when set
 
@@ -97,7 +107,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Update metadata westend/1022001
 - Update metadata asset-hub-westend/1022001
 - Update metadata people-westend/1022001
-- 
+ 
 ## [0.2.0] - 2026-03-19
 - Add support for default builtin themes [`Suno Dark`, `Suno Light`] and user specific Custom Themes.
 - Add CLI support for custom `--config-path` and `--proxy-path`.

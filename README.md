@@ -8,9 +8,9 @@
 
 ## Why use `suno`
 
-As a node operator, to manage your own or third-party nodes from the terminal.
+As a node operator, to manage your own or third-party validators and collators from the terminal.
 
-As a nominator you can just as easily check the validators you nominate.
+As a nominator you can just as easily check, draft and update the validators you nominate.
 
 <p align="center">
     <img alt="suno-dark" src="https://github.com/turboflakes/suno/blob/main/assets/suno-dark-qrcode.gif?raw=true" />
@@ -19,21 +19,25 @@ As a nominator you can just as easily check the validators you nominate.
 ## Features
 - [&check;] Support Polkadot, Kusama, Paseo and Westend networks all at once on the same view;
 - [&check;] General network stats. Block height, era and epoch progress.
+- [&check;] Window tabs, inline filter, pin validators or collators, copy and paste addresses from the clipboard.
+- [&check;] Add and remove validators, nominators, collators and proxy accounts from the TUI. Preferences are saved in a local prefs file.
 - [&check;] Total validators and total nominators (active vs waiting).
 - [&check;] Network total staked percentage.
 - [&check;] Validator status, identity and **Live Points**
 - [&check;] Total nominators, Total stake, Self stake, Bonded, Unbonding, Unlocked. Display payee.
 - [&check;] Active vs Next commission. Current and Queued session keys;
-- [&check;] Validate and display only supported proxy type for each stash.
+- [&check;] Validate and display supported proxy types for each stash.
+- [&check;] Collators view with node status, deposit, session keys, last block and next slot. Grouped or listed view.
+- [&check;] View nomination targets, search or filter for validator candidates, staking status with live updates.
 - [&check;] Autocomplete, select or filter commands (extrinsics) based on proxy type context.
-- [&check;] Support [commands](#commands-supported-per-proxy-type) for most of **Staking Operations** as well as **Rotate session keys**.
+- [&check;] Support [commands](#commands-supported-per-proxy-type) for most of **Staking Operations**, **Collator Operations** as well as **Rotate session keys** on all supported system chains (Asset Hub, People, Bridge Hub, Collectives, Coretime, Bulletin)
 - [&check;] Verify and sign call_data. Display and log transaction progress.
 - [&check;] Builtin themes [`Suno Dark`, `Suno Light`, `Nightrun`, `Dracula`, `Borland`, `Homebrew`, `Kusama`, `Monokai Remastered`, `Monokai Pro Light`, `Polkadot Classic`, `Polkadot Dark`, `Polkadot Light`, `Tokyo Night`]. Load user specific **custom themes**. View and switch themes live.
 - [&check;] Define and **run** user-specific commands linked to each configured validator.
 - [&check;] Explicitly **use** advanced builtin commands: `calls/rotate_and_set_keys`, `calls/has_keys`, `calls/has_queued_keys`.
 - [&check;] Execute custom commands locally or remotely.
 - [&check;] Valid QR codes for Chain-specs, Metadata and Signing to work with **Polkadot Vault**.
-- [&check;] Support **Multi-proxy** setup
+- [&check;] Support **Multi-proxy** setup, several proxy accounts per chain
 - [&check;] Use **Smoldot** as the default network connection type.
 - [&check;] New release notification and updates within the TUI or CLI.
 
@@ -41,8 +45,11 @@ As a nominator you can just as easily check the validators you nominate.
  - Runs on the terminal.
  - No backend APIs. No indexers.
  - Users are free to choose the network type, Light Client ([Smoldot](https://github.com/paritytech/smoldot)) or any Trusted Provider (Local, Private or Public RPC node).
- - Restricted Proxy-Only operations on Asset Hub, with only two proxy types supported:
-    - _Staking_ or _StakingOperator_
+ - Proxy-Only operations, with the following proxy types supported:
+    - _Staking_ or _StakingOperator_ on Asset Hub. And specifically for Polkadot, also on People and Bulletin chains.
+    - _Collator_ or _NonTransfer_ on all¹ system chains.
+
+¹ Bulletin chain does not support _Collator_ or _NonTransfer_ proxies.
 
 ## Installation
 
@@ -157,6 +164,12 @@ Options:
 'esc' to close popup, go back, or unfocus from input field
 'ctrl+e' to show list of enabled commands for the selected validator
 'ctrl+x' followed by 'v', 'n', 'c' or 'p' to add a validator, nominator, collator or proxy account
+'ctrl+x' followed by 'a' to copy the selected account address
+'space' to pin or unpin the selected validator or collator, or to add/remove a nominator target
+'ctrl+f' or start typing to filter validators, collators or candidates
+'ctrl+v' to toggle between grouped and listed view
+'ctrl+o' to show the features and switch them on or off
+'shift+ctrl+c' to copy to the clipboard
 'left / right' to switch the chain while the commands of a chain are shown
 'ctrl+w' to switch window
 'ctrl+m' to mask or unmask hosts
@@ -287,7 +300,7 @@ logs:
 ```
 
 ### Signer Account (Proxy-Only)
-To operate and execute extrinsics onchain, a proxy account with at least one of the following types `Staking`, `StakingOperator` must be set-up for the stashes listed in the configuration file. For example, `Staking` (short form as visualized in the tool `[S]`) or `StakingOperator` `[SO]` must be setup on the Asset-Hub chain.
+To operate and execute extrinsics onchain, a proxy account must be set-up for the accounts listed in the configuration file. On Asset Hub, a proxy of type `Staking` (short form as visualized in the tool `[S]`), `StakingOperator` `[SO]` or `NonTransfer` is required for validators and nominators. For collators, a `Collator` proxy (candidacy and bond calls) or `NonTransfer` (also session keys) is required on the respective system chain.
 
 ### Commands supported per Proxy Type
   NOTE: Each `suno` command is intrinsically dependant on its availability within the runtime
@@ -301,24 +314,39 @@ To operate and execute extrinsics onchain, a proxy account with at least one of 
   - `/set_payee`
   - `/validate`
   - `/chill`
-  - `/set_keys`
-  - `/purge_keys`
+  - `/nominate`
+  - `/set_keys`²
+  - `/purge_keys`²
   - `/rotate_and_set_keys`¹
 
 - **[SO] StakingOperator**
   - `/validate`
   - `/chill`
-  - `/set_keys`
-  - `/purge_keys`
+  - `/set_keys`²
+  - `/purge_keys`²
   - `/rotate_and_set_keys`¹
+
+- **[C] Collator**
+  - `/register_as_candidate`
+  - `/leave_intent`
+  - `/update_bond`
+  - `/take_candidate_slot`
+
+- **[NT] NonTransfer**
+  - All the staking commands on Asset Hub
+  - `/set_keys`, `/purge_keys` and all the collator commands on the system chains
   
 ¹ Requires explicit configuration for each validator in the config file.
+
+² `/set_keys` and `/purge_keys` with a `Staking` or `StakingOperator` proxy are also available on the system chains that allow it (Asset Hub, People and Bulletin, depending on the chain).
 
 ### Signing and Multi-Proxy Accounts configuration
 
 You have two options for signing transactions: either by using Polkadot Vault (recommended) with air-gapped QR codes, or by using a proxy account configured in a local JSON file exported from [PJS](https://polkadot.js.org/extension/).
 
 You can also configure multiple proxy accounts for different chains using the signer section in the configuration file, or configure a single proxy account that is shared across all chains.
+
+Proxy accounts can also be added or removed from the TUI (`ctrl+x p` or the `/add_proxy_account` and `/remove_proxy_account` commands, typed or scanned from Polkadot Vault). A chain can have several, and `suno` signs with the first one holding a proxy type allowed to make the call. These are saved per chain in the prefs file `.config.local.<network>.yaml` (e.g. `.config.local.polkadot.yaml`), together with pinned validators/collators, features and the active theme.
 
 <p align="center">
     <img alt="suno-dark" src="https://github.com/turboflakes/suno/blob/main/assets/suno-dark.gif?raw=true" />
@@ -339,7 +367,7 @@ suno --proxy-account 5CfWTDh7XxJ2yrayqQ2aJnnZAH5v5XaF1oJFfH5QCpbfP9v8
 ```
 
 #### Option 2
-Create a new account on the [PJS](https://polkadot.js.org/extension/) and than click **Export Account**. This will generate a JSON file similar to the one below:
+Create a new account on the [PJS](https://polkadot.js.org/extension/) and then click **Export Account**. This will generate a JSON file similar to the one below:
 ```json
 {
   "encoded": "J2FFcPHAY11Pmq/38eqbwfUv9OPitYJs+oYgahBvlagAAAIAAQAAAAgAAAB5o0DwXCWDblsH+9pc++RaBO4fpHBHzUirHFHFE9yS3sDzgAIQjhgvPqJ3ODrMR2gy7vk0VZg1fyirIvmsrfjGbWnOI8YU0joX0tYytroyWaykFKtZJMmE0pNKcJ5dJmDxscbK53Ac+7ld2UdH07yKPXxmPuYNNw3vKx8cg9CdQgifKfzQxHnC+EUpOoHPLwGlHsFEYtIlQtngqd9n",
@@ -425,7 +453,7 @@ Below is how you can define custom commands in the `config.yaml`:
 
 `Suno Dark`, `Suno Light`, `Nightrun`, `Dracula`, `Borland`, `Homebrew`, `Kusama`, `Monokai Remastered`, `Monokai Pro Light`, `Polkadot Classic`, `Polkadot Dark`, `Polkadot Light` and `Tokyo Night` are built-in, you can cycle through them live with the `ctrl+t` menu, or set one as the default via the configuration file.
 
-To create your own **theme**, pick one of the ones available in the [/themes](https://github.com/turboflakes/suno/tree/main/themes) directory, copy and rename it, adjust the colors as you please. The filename will serve as the theme name. Under the **themes** section in the configuration file (see below), specify the new theme name and adjust the directory path as needed; It should point to the custom themes folder.
+To create your own **theme**, pick one of the ones available in the [/themes](https://github.com/turboflakes/suno/tree/main/themes) directory, copy and rename it, adjust the colors as you please. The filename will serve as the theme name. Under the **themes** section in the configuration file (see below), specify the new theme name and adjust the directory path as needed; it should point to the custom themes folder.
 
 ```yaml
 themes:
@@ -441,8 +469,8 @@ When you are done, make a [PR](https://github.com/turboflakes/suno/pulls) with y
 
 ## Future / Ideas / Work in Progress
  - [] Pro / Advanced mode to show validators key insight metrics
- - [] Collator metrics and extrinsics
- - [] Support for `/kick`, `/nominate` extrinsics
+ - [] Collator metrics
+ - [] Support for `/kick` extrinsic
  - [] Support validator rewards
 
 ## Development / Build from Source
