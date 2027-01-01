@@ -19,6 +19,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fix status of all validators not being fetched
 - Update subxt to 0.51.1 with smoldot v9.0.0 and smoldot-light v7.0.0
 - Update CI to refresh metadata and chain-specs artifacts from all supported chains
+- Update chain-specs
+- polkadot/2008000
+- asset-hub-polkadot/2008000
+- people-polkadot/2008000
+- bridge-hub-polkadot/2008000
+- coretime-polkadot/2008000
+- collectives-polkadot/2008000
+- bulletin-polkadot/2008000
+- kusama/2008000
+- asset-hub-kusama/2008000
+- people-kusama/2008000
+- bridge-hub-kusama/2008000
+- coretime-kusama/2008000
+- paseo/2005005
+- asset-hub-paseo/2005006
+- people-paseo/2005005
+- bulletin-paseo/2005005
+- westend/1027001
+- asset-hub-westend/1027001
+- people-westend/1027001
+- coretime-westend/1027001
+- collectives-westend/1027001
 
 ## [0.9.0] - 2026-09-26
 - Add dynamic theme switching with `ctrl+t` see PR [#64](https://github.com/turboflakes/suno/pull/64)
